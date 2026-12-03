@@ -114,9 +114,12 @@ jobs:
 
           Stable releases use `latest`; prereleases use the version shown above. Pulling downloads the image; recreating the container applies it. Updates are not automatic just because `latest` is selected. Players can use **Save & update** when prompted in the app.
           DOCKER_INSTRUCTIONS
-          printf '\nSee the [Docker guide](https://github.com/%s/blob/%s/docs/deployment.md) for hardware setup, HTTPS, backups and restoration.\n\n## What changed\n\n' "$GH_REPO" "$RELEASE_TAG" >> "$notes"
-          if [[ -f "docs/releases/$RELEASE_TAG.md" ]]; then
-            sed '1{/^# /d;}' "docs/releases/$RELEASE_TAG.md" >> "$notes"
+          printf '\nSee the [Docker guide](https://github.com/%s/blob/%s/docs/deployment.md) for hardware setup, HTTPS, backups and restoration.\n\n' "$GH_REPO" "$RELEASE_TAG" >> "$notes"
+          release_notes="docs/releases/$RELEASE_TAG.md"
+          if [[ -f "$release_notes" ]]; then
+            # Notes files with their own sections bring their own headings.
+            if ! grep -q '^## ' "$release_notes"; then printf '## What changed\n\n' >> "$notes"; fi
+            sed '1{/^# /d;}' "$release_notes" >> "$notes"
           fi
           printf '\n## Image details\n\nVersioned image digest: `%s@%s`\n' "$IMAGE_NAME" "$IMAGE_DIGEST" >> "$notes"
           release_options=()
