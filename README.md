@@ -2,7 +2,7 @@
 
 A mobile-first companion for a physical Magic table. Track one to eight players on **One device**, or create a **Shared room** and invite friends by code, link, or QR. Players join in a browser with no accounts or client installation. Hosts run the app with Docker.
 
-Start with the [Docker installation](#docker) below to host on your own computer or server and receive app updates. See the [v0.4.0 release notes](docs/releases/v0.4.0.md) for what is new: Two-Headed Giant, Planechase, dungeons, playgroup stats, saved players, spectator links, simulated dice and more.
+Start with the [Docker installation](#docker) below to host on your own computer or server and receive app updates. See the [v0.4.1 release notes](docs/releases/v0.4.1.md) for the latest security fixes and the [v0.4.0 release notes](docs/releases/v0.4.0.md) for what is new: Two-Headed Giant, Planechase, dungeons, playgroup stats, saved players, spectator links, simulated dice and more.
 
 **Source-available for noncommercial use:** free to use, modify, and share under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use is not licensed. See [licensing](#publication-and-project-scope) for the scope and earlier releases.
 
@@ -80,7 +80,7 @@ docker compose -p mtg-util -f compose.yaml ps
 
 The `latest` tag follows stable releases. Pull downloads the new image; `up -d` recreates the container with it while preserving the mounted data volume. Keep the same Compose project name, `.env`, volume and public origin. Do not use `down -v` when updating: it deletes the server data. Browser-local games remain in their browsers.
 
-Updates are applied when you run these commands or update through your Docker manager; selecting `latest` does not restart containers automatically. Players can tap **Save & update** when the browser update prompt appears. To stay on a fixed release, set `MTG_IMAGE` to a published version such as `ghcr.io/addison16/commandtable:0.4.0`, or to an image digest. See [backup, restore and updates](docs/deployment.md) for details.
+Updates are applied when you run these commands or update through your Docker manager; selecting `latest` does not restart containers automatically. Players can tap **Save & update** when the browser update prompt appears. To stay on a fixed release, set `MTG_IMAGE` to a published version such as `ghcr.io/addison16/commandtable:0.4.1`, or to an image digest. See [backup, restore and updates](docs/deployment.md) for details.
 
 ## Play
 
