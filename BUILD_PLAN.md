@@ -281,12 +281,12 @@ These remain standing requirements for every change:
 | UI state | Zustand 5 with narrow selectors |
 | Validation | Zod 4 schemas shared by client and server |
 | Local persistence | IndexedDB through `idb` |
-| Server | Node 24 (Docker base image `node:24-bookworm-slim`, pinned by digest), Fastify 5 with cookie, rate-limit, static and websocket plugins |
+| Server | Node 26 (Docker base image `node:26-bookworm-slim`, pinned by digest), Fastify 5 with cookie, rate-limit, static and websocket plugins |
 | Shared persistence | SQLite through `better-sqlite3`: WAL, foreign keys, FULL sync, transactional migrations (schema 3) |
 | PWA | `vite-plugin-pwa` with prompted updates |
 | Other | `qrcode` (generated locally), `@fontsource` fonts |
 | Tests | Vitest (with `fake-indexeddb`), Playwright with Chromium and WebKit phone projects, `@axe-core/playwright` |
-| Packages | npm with a committed lockfile; `.nvmrc` pins Node 24, `engines` allows ≥ 22.12 |
+| Packages | npm with a committed lockfile; `.nvmrc` pins Node 26, `engines` allows ≥ 22.12 |
 
 Exact versions live in `package-lock.json`. Do not add accounts, a cloud database, Redis, Kubernetes, a card database or a rules engine. One server process with one SQLite database on local storage is the supported deployment.
 

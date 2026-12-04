@@ -146,7 +146,7 @@ On iPhone Safari, use **Share → Add to Home Screen**. On Android, use the brow
 
 ## Development
 
-Use **Node 24 LTS** (`.nvmrc`) and npm. A compiler toolchain (Python 3, make, and a C++ compiler on Linux) is needed if the native SQLite dependency cannot use a prebuilt binary.
+Use **Node 26 LTS** (`.nvmrc`) and npm. A compiler toolchain (Python 3, make, and a C++ compiler on Linux) is needed if the native SQLite dependency cannot use a prebuilt binary.
 
 ```sh
 npm ci
