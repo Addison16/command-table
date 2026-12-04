@@ -132,6 +132,8 @@ test('keyboard shortcuts work on the bare board and never while typing', async (
   await page.getByLabel('Player name', { exact: true }).fill('Human');
   await expect(page.getByLabel('Player name', { exact: true })).toHaveValue('Human');
   await page.keyboard.press('Escape');
+  // Wait for the sheet to close, or the key still belongs to it.
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.keyboard.press('m');
   await expect(page.getByRole('dialog', { name: 'Around the table' })).toBeVisible();
 });
