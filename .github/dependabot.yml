@@ -6,6 +6,13 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    ignore:
+      # @types/node follows the Node major in .nvmrc, which moves by hand.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # typescript-eslint supports TypeScript below 6.1 only; move together.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     groups:
       # One PR for routine patch and minor bumps; majors arrive one at a time.
       npm-minor-and-patch:
@@ -15,6 +22,10 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    ignore:
+      # Stay on the LTS line in .nvmrc; odd Node majors never become LTS.
+      - dependency-name: node
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:
