@@ -6,6 +6,29 @@ const quick = async (page: Page) => {
   await expect(page.getByTestId('life-0')).toHaveText('40');
 };
 
+test('touch, mouse and keyboard each change life once, including a zero-detail touch click', async ({
+  page,
+}) => {
+  await quick(page);
+  const minus = button(page, "Decrease Player 1's life");
+  const life = page.getByTestId('life-0');
+  await minus.tap();
+  await expect(life).toHaveText('39');
+  // Reproduce the extra compatibility click even on engines that normally send detail 1.
+  await minus.evaluate((el) => {
+    el.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch', detail: 0 }));
+  });
+  await minus.click();
+  await expect(life).toHaveText('38');
+  await minus.press('Enter');
+  await expect(life).toHaveText('37');
+  await minus.press('Space');
+  await expect(life).toHaveText('36');
+  await page.getByText('Saved here', { exact: true }).waitFor();
+  await page.reload();
+  await expect(life).toHaveText('36');
+});
+
 test('the shared life preview agrees with apply, bounds and undo', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Two-Headed Giant · 2 vs 2').click();
