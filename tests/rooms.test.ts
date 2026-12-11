@@ -75,7 +75,7 @@ function fixture(filename = ':memory:', count = 4, prepare?: (game: Game) => voi
   };
 }
 describe('authoritative room transactions', () => {
-  it('rejects self-damage and corrections for guests and hosts without changing the room', () => {
+  it('allows own-commander damage and corrections on the assigned seat only', () => {
     const f = fixture(':memory:', 4, (game) => {
       const id = randomUUID();
       game.commanders[id] = { id, ownerId: game.order[0], label: 'Partner', casts: 0 };
@@ -92,11 +92,11 @@ describe('authoritative room transactions', () => {
           { type: 'damageSet', playerId, commanderId: commander.id, value: 5 },
         ];
         for (const command of commands) {
-          expect(f.run(actor.hash, command).receipt).toMatchObject({
-            ok: false,
-            error: expect.stringContaining('Choose another player’s commander'),
-          });
-          expect(f.svc.view(f.room.id, f.host.hash)).toEqual(before);
+          expect(f.run(f.other.hash, command).receipt.ok).toBe(false);
+          expect(f.run(actor.hash, command).receipt.ok).toBe(true);
+          expect(f.svc.view(f.room.id, f.host.hash).game?.damageReceived[playerId][commander.id]).toBe(
+            command.type === 'damage' && !command.subtractLife ? 10 : 5,
+          );
         }
       }
     }
@@ -255,9 +255,14 @@ describe('authoritative room transactions', () => {
     expect(f.run(f.other.hash, { type: 'planeswalk' }).receipt.ok).toBe(true);
     expect(f.svc.view(f.room.id, f.host.hash).game!.planechase).toMatchObject({
       current: started.deck[1],
-      rolls: 0,
+      rolls: 1,
       die: null,
     });
+    expect(f.run(f.guest.hash, { type: 'planarDie', effect: true }).receipt.ok).toBe(true);
+    expect(f.svc.view(f.room.id, f.other.hash).game!.planechase?.rolls).toBe(1);
+    expect(f.run(f.guest.hash, { type: 'resetPlanarCost' }).receipt.ok).toBe(false);
+    expect(f.run(f.host.hash, { type: 'resetPlanarCost' }).receipt.ok).toBe(true);
+    expect(f.svc.view(f.room.id, f.other.hash).game!.planechase?.rolls).toBe(0);
     expect(f.run(f.guest.hash, { type: 'endPlanechase' }).receipt.ok).toBe(false);
     expect(f.run(f.host.hash, { type: 'endPlanechase' }).receipt.ok).toBe(true);
     expect(f.svc.view(f.room.id, f.host.hash).game!.planechase).toBeUndefined();

@@ -75,6 +75,11 @@ test('Planechase shares a plane and planar die, and the board shows where the ta
   await page.getByRole('button', { name: 'Planeswalk', exact: true }).click();
   await expect(plane.getByRole('heading')).not.toHaveText(first);
   const second = await plane.getByRole('heading').innerText();
+  await expect(page.locator('.planar-die')).toContainText('next costs {1}');
+  await page.getByRole('button', { name: 'Roll from card effect' }).click();
+  await expect(page.locator('.planar-die')).toContainText('next costs {1}');
+  await page.getByRole('button', { name: 'New turn · Reset cost' }).click();
+  await expect(page.locator('.planar-die')).toContainText('first roll is free');
   await page.getByRole('button', { name: 'Back to game', exact: true }).click();
   await expect(page.getByTestId('plane-chip')).toContainText(second.toUpperCase());
   await page.reload();
@@ -201,6 +206,11 @@ test('a spectator link shows the live table read-only until the host closes it',
     await host.getByRole('button', { name: 'Close Invite your table', exact: true }).click();
     await host.getByRole('button', { name: "Decrease Host's life", exact: true }).click();
     await expect(watcher.getByTestId('life-0')).toHaveText('39');
+    await watcher.getByRole('button', { name: 'TV view' }).click();
+    await expect(watcher.getByRole('group', { name: 'Spectator scoreboard' })).toBeVisible();
+    await expect(watcher.getByRole('button', { name: "Decrease Host's life" })).toHaveCount(0);
+    await expect(watcher.locator('.tv-info')).toContainText('lost 1 life');
+    await watcher.getByRole('button', { name: 'Table view' }).click();
     await watcher.getByRole('button', { name: 'Utilities', exact: true }).click();
     await expect(watcher.getByRole('button', { name: /^Roll 1d20/ })).toBeDisabled();
     await watcher.getByRole('button', { name: 'Close A little luck & magic', exact: true }).click();

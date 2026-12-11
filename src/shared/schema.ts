@@ -152,6 +152,7 @@ export const changeSchema = z.strictObject({
 });
 export type Change = z.infer<typeof changeSchema>;
 const historySchema = z.strictObject({
+  combat: z.strictObject({ playerId: idSchema, commanderId: idSchema }).optional(),
   id: idSchema,
   actorId: z.string().max(80),
   actor: nameSchema,
@@ -237,6 +238,7 @@ export const gameSchema = z
         sets: z.array(z.enum(planeSetIds)).min(1).max(planeSetIds.length),
         die: z.enum(planarFaces).nullable(),
         rolls: int,
+        effectRolls: int.optional(),
       })
       .optional(),
   })
@@ -384,7 +386,8 @@ export const commandSchema = z.discriminatedUnion('type', [
     sets: z.array(z.enum(planeSetIds)).min(1).max(planeSetIds.length),
   }),
   z.strictObject({ type: z.literal('planeswalk') }),
-  z.strictObject({ type: z.literal('planarDie') }),
+  z.strictObject({ type: z.literal('planarDie'), effect: z.boolean().optional() }),
+  z.strictObject({ type: z.literal('resetPlanarCost') }),
   z.strictObject({ type: z.literal('endPlanechase') }),
   z.strictObject({ type: z.literal('turn'), playerId: idSchema.nullable(), advance: z.boolean() }),
   z.strictObject({ type: z.literal('turnTracking'), enabled: z.boolean() }),

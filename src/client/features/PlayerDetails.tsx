@@ -131,8 +131,9 @@ export function PlayerDetails({ playerId, onClose }: { playerId: string; onClose
       ? 'Host'
       : `Player ${game.order.indexOf(playerId) + 1}`;
   const { layout, automatic } = useTableLayout();
-  const opponents = game.order.filter((id) => id !== playerId);
-  const damageSources = opponents.flatMap((id) =>
+  const [ownSource, setOwnSource] = useState(false);
+  const owners = ownSource ? [playerId] : game.order.filter((id) => id !== playerId);
+  const damageSources = owners.flatMap((id) =>
     Object.values(game.commanders).filter((commander) => commander.ownerId === id),
   );
   const [sourceId, setSource] = useState('');
@@ -378,8 +379,21 @@ export function PlayerDetails({ playerId, onClose }: { playerId: string; onClose
               Commander damage received
             </h3>
             <p className="hint">
-              Each opposing commander is tracked separately. Warning at {game.settings.commanderThreshold}{' '}
-              from one source.
+              Each commander is tracked separately. Warning at {game.settings.commanderThreshold} from one
+              source.
+            </p>
+            <Toggle
+              checked={ownSource}
+              onChange={(checked) => {
+                setOwnSource(checked);
+                setSource('');
+              }}
+            >
+              Damage from my own commander
+            </Toggle>
+            <p className="hint">
+              Use this for stolen commanders or redirected combat damage. It also switches the correction
+              list.
             </p>
             {!source && <p className="hint">No opposing commanders are available.</p>}
             <form
@@ -402,7 +416,7 @@ export function PlayerDetails({ playerId, onClose }: { playerId: string; onClose
                   onChange={(e) => setSource(e.target.value)}
                 >
                   {!source && <option value="">No opposing commanders</option>}
-                  {opponents.map((owner) => (
+                  {owners.map((owner) => (
                     <optgroup label={game.players[owner].name} key={owner}>
                       {Object.values(game.commanders)
                         .filter((c) => c.ownerId === owner)
@@ -441,7 +455,7 @@ export function PlayerDetails({ playerId, onClose }: { playerId: string; onClose
               <summary>
                 Correct recorded totals <span>Damage only</span>
               </summary>
-              {opponents.map((owner) => (
+              {owners.map((owner) => (
                 <div className="damage-owner" key={owner}>
                   <h4>{game.players[owner].name}</h4>
                   {Object.values(game.commanders)

@@ -1940,12 +1940,15 @@
       scroll-behavior: auto !important;
     }
   }
-  [data-effects='reduced'] *,
-  [data-effects='off'] * {
+  :is([data-effects='reduced'], [data-effects='off']) *,
+  :is([data-effects='reduced'], [data-effects='off']) *::before,
+  :is([data-effects='reduced'], [data-effects='off']) *::after {
     animation: none !important;
     transition: none !important;
   }
-  [data-hidden='true'] * {
+  [data-hidden='true'] *,
+  [data-hidden='true'] *::before,
+  [data-hidden='true'] *::after {
     animation-play-state: paused !important;
   }
 }

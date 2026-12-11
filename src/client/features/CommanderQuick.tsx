@@ -72,8 +72,9 @@ export function CommanderQuick({
       mounted.current = false;
     };
   }, []);
+  const [ownSource, setOwnSource] = useState(false);
   const commanders = game.order
-    .filter((id) => (mode === 'damage' ? id !== playerId : id === playerId))
+    .filter((id) => (mode === 'damage' && !ownSource ? id !== playerId : id === playerId))
     .flatMap((id) => Object.values(game.commanders).filter((commander) => commander.ownerId === id));
   const selected = commanders.find((commander) => commander.id === selectedId);
   const disabled =
@@ -100,6 +101,18 @@ export function CommanderQuick({
       onClose={onClose}
     >
       <div className="commander-quick">
+        {mode === 'damage' && (
+          <Toggle
+            checked={ownSource}
+            disabled={saving}
+            onChange={(checked) => {
+              setOwnSource(checked);
+              setSelectedId(checked ? '' : rememberedSource(preferenceKey));
+            }}
+          >
+            Damage from my own commander
+          </Toggle>
+        )}
         {(mode === 'damage' && commanders.length > 0) || commanders.length > 1 ? (
           <div>
             <p className="quick-source-label">
@@ -123,7 +136,7 @@ export function CommanderQuick({
                     disabled={saving}
                     onClick={() => {
                       setSelectedId(commander.id);
-                      if (mode === 'damage') rememberSource(preferenceKey, commander.id);
+                      if (mode === 'damage' && !ownSource) rememberSource(preferenceKey, commander.id);
                     }}
                   >
                     <span className="commander-source-art" aria-hidden="true">
@@ -167,7 +180,11 @@ export function CommanderQuick({
               submitting.current = false;
               setSaving(false);
               if (saved) {
-                notify(`${amount} commander damage recorded${subtractLife ? ` · ${amount} life lost` : ''}.`);
+                const savedTotal =
+                  useApp.getState().confirmed?.damageReceived[playerId]?.[selected.id] ?? received + amount;
+                notify(
+                  `${game.players[selected.ownerId].name} → ${player.name} · ${savedTotal}/${game.settings.commanderThreshold} commander damage${subtractLife ? ` · ${amount} life lost` : ''}`,
+                );
                 onClose();
               } else setUnconfirmed(true);
             }}

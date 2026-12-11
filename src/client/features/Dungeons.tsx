@@ -1,8 +1,90 @@
 import { useState } from 'react';
 import { act, canEdit, useApp } from '../app/store.js';
 import { ask, Field, Icon, Sheet } from '../components/ui.js';
-import { dungeon, dungeons, type DungeonId } from '../../shared/dungeons.js';
+import { dungeon, dungeons, type Dungeon, type DungeonId } from '../../shared/dungeons.js';
 import '../styles/extras.css';
+
+/** The bundled decks list rooms in topological order. Shorter routes keep
+ * their own column until the branches merge at the final room. */
+function mapRooms({ rooms }: Dungeon) {
+  const depths = rooms.map(() => 0);
+  rooms.forEach((room, i) =>
+    room.next.forEach((j) => {
+      depths[j] = Math.max(depths[j], depths[i] + 1);
+    }),
+  );
+  const last = Math.max(...depths);
+  const positions = depths.map((depth, i) => {
+    const peers = depths.flatMap((d, j) => (d === depth ? [j] : []));
+    const x = ((peers.indexOf(i) + 0.5) * 100) / peers.length;
+    return { x, y: depth * 63 + 27 };
+  });
+  return { positions, height: last * 63 + 54 };
+}
+
+function DungeonMap({
+  current,
+  here,
+  editable,
+  enter,
+}: {
+  current: Dungeon;
+  here: number;
+  editable: boolean;
+  enter: (index: number) => void;
+}) {
+  const { positions, height } = mapRooms(current);
+  const room = current.rooms[here];
+  return (
+    <>
+      <div className="dungeon-path" style={{ height }} role="group" aria-label={current.name + ' paths'}>
+        <svg aria-hidden="true" width="100%" height={height}>
+          {current.rooms.flatMap((entry, i) =>
+            entry.next.map((j) => (
+              <line
+                key={i + '-' + j}
+                className={i === here ? 'lit' : ''}
+                x1={positions[i].x + '%'}
+                x2={positions[j].x + '%'}
+                y1={positions[i].y}
+                y2={positions[j].y}
+              />
+            )),
+          )}
+        </svg>
+        {positions.map(({ x, y }, i) => {
+          const name = current.rooms[i].name;
+          const exit = room.next.includes(i);
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-current={i === here ? 'step' : undefined}
+              className={exit ? 'exit' : ''}
+              style={{ left: x + '%', top: y }}
+              disabled={!exit || !editable}
+              aria-label={`${i + 1} · ${exit ? 'Venture into ' : ''}${name}`}
+              onClick={() => enter(i)}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+        <span
+          className="dungeon-marker"
+          style={{ left: positions[here].x + '%', top: positions[here].y }}
+          aria-hidden="true"
+        />
+      </div>
+      <p className="room-current" role="status">
+        <strong>
+          {here + 1} · {room.name}
+        </strong>{' '}
+        {room.text}
+      </p>
+    </>
+  );
+}
 
 /** Venture into the dungeon: each player's marker, room by room. Players move their own. */
 export function Dungeons({ onClose }: { onClose: () => void }) {
@@ -42,20 +124,33 @@ export function Dungeons({ onClose }: { onClose: () => void }) {
         <>
           <section className="dungeon" aria-label={current.name}>
             <h3>{current.name}</h3>
-            <ol>
-              {current.rooms.map((entry, index) => (
-                <li
-                  key={entry.name}
-                  className={
-                    index === player.dungeon!.room ? 'here' : room.next.includes(index) ? 'next' : ''
-                  }
-                  aria-current={index === player.dungeon!.room ? 'step' : undefined}
-                >
-                  <strong>{entry.name}</strong>
-                  <span>{entry.text}</span>
-                </li>
-              ))}
-            </ol>
+            <p className="hint">The ring marks your room. Choose a gold path to venture.</p>
+            <DungeonMap
+              key={playerId + current.id}
+              current={current}
+              here={player.dungeon!.room}
+              editable={editable}
+              enter={(index) => venture({ room: index })}
+            />
+            <details>
+              <summary>All rooms & rules</summary>
+              <ol>
+                {current.rooms.map((entry, index) => (
+                  <li
+                    key={entry.name}
+                    className={
+                      index === player.dungeon!.room ? 'here' : room.next.includes(index) ? 'next' : ''
+                    }
+                    aria-current={index === player.dungeon!.room ? 'step' : undefined}
+                  >
+                    <strong>
+                      {index + 1} · {entry.name}
+                    </strong>
+                    <span>{entry.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </section>
           <div className="dungeon-actions" role="group" aria-label="Venture">
             {room.next.length ? (
@@ -66,7 +161,7 @@ export function Dungeons({ onClose }: { onClose: () => void }) {
                   disabled={!editable}
                   onClick={() => venture({ room: index })}
                 >
-                  <Icon name="arrow" />
+                  <span aria-hidden="true">{index + 1} · </span>
                   {current.rooms[index].name}
                 </button>
               ))

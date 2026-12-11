@@ -82,10 +82,12 @@ export function HoldButton({
       onPointerCancel={(e) => stop(e.pointerId)}
       onLostPointerCapture={(e) => stop(e.pointerId)}
       onClick={(e) => {
-        if (e.detail === 0 && !disabled) {
-          step.current(newId(), 1);
-          feedback();
-        }
+        if (disabled || e.detail !== 0) return;
+        // Some touch browsers fire a zero-detail click after pointerdown already
+        // applied the step. Keyboard and assistive clicks have no pointer type.
+        if ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType) return;
+        step.current(newId(), 1);
+        feedback();
       }}
     >
       {children}

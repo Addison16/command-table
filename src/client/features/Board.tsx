@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import { useApp, act, updateProfile } from '../app/store.js';
+import { useApp, act, updateProfile, isSeated, isSpectator } from '../app/store.js';
 import { Icon, Sigil } from '../components/ui.js';
 import { HoldButton } from '../components/HoldButton.js';
 import { facesAcross } from './TableLayout.js';
@@ -12,6 +12,9 @@ import { sharesTurn, teamIndex, teamName } from '../../shared/game.js';
 import '../styles/extras.css';
 import '../styles/player-statuses.css';
 import '../styles/archenemy.css';
+import { BoardEffects } from './BoardEffects.js';
+import { preferredDicePlayer } from '../dice/preference.js';
+import '../styles/board-upgrades.css';
 
 const clock = (ms: number) => {
   const seconds = Math.floor(Math.max(0, ms) / 1000);
@@ -110,12 +113,18 @@ const PlayerTile = memo(function PlayerTile({
   const statusData = player?.statuses ?? '[]';
   const statuses = useMemo(() => JSON.parse(statusData) as PlayerStatus[], [statusData]);
   const [delta, setDelta] = useState(0);
+  const [pulse, setPulse] = useState<{ life: number; sign: string }>();
+  const [expanded, setExpanded] = useState(false);
+  const counters = statuses.filter((s) => s.kind === 'counter');
+  const crowded = counters.length > 0 && statuses.length > 3 && !myView;
+  const visible = crowded && !expanded ? statuses.filter((s) => s.kind !== 'counter') : statuses;
   const life = player?.life ?? 0;
   const last = useRef(life);
   useEffect(() => {
     const d = life - last.current;
     last.current = life;
     if (!d) return;
+    setPulse({ life, sign: d > 0 ? 'gain' : 'loss' });
     setDelta((v) => v + d);
     const t = setTimeout(() => setDelta(0), 1400);
     return () => clearTimeout(t);
@@ -131,6 +140,8 @@ const PlayerTile = memo(function PlayerTile({
       data-player-id={id}
       style={span ? ({ '--seat-span': span } as CSSProperties) : undefined}
     >
+      {pulse && <span key={pulse.life} className={`life-pulse ${pulse.sign}`} aria-hidden="true" />}
+      {player.turn > 0 && <span key={'turn-' + player.turn} className="turn-sweep" aria-hidden="true" />}
       <div
         className={`tile-content ${flipped && !myView ? 'flipped' : ''} ${cards.length || player.photo ? 'with-commander-art' : ''}`}
         data-facing={flipped && !myView ? 'across' : 'near'}
@@ -208,8 +219,12 @@ const PlayerTile = memo(function PlayerTile({
           </HoldButton>
         </div>
         {statuses.length > 0 && (
-          <div className="player-statuses" role="group" aria-label="Player status">
-            {statuses.map((status) => {
+          <div
+            className={`player-statuses ${visible.length === 2 && visible[0].kind === 'commander-damage' && visible[1].kind === 'tax' && visible.every((s) => s.value.length <= 3) && !crowded ? 'status-pair' : ''}`}
+            role="group"
+            aria-label="Player status"
+          >
+            {visible.map((status) => {
               const Tag = status.kind === 'poison' ? 'span' : 'button';
               const action =
                 status.kind === 'scheme'
@@ -243,9 +258,27 @@ const PlayerTile = memo(function PlayerTile({
                   />
                   <span className="status-chip-label">{status.label}</span>
                   <strong className="status-chip-value">{status.value}</strong>
+                  {status.progress && (
+                    <span
+                      aria-hidden="true"
+                      className={`damage-progress ${status.progress.source}`}
+                      style={{ width: status.progress.percent + '%' }}
+                    />
+                  )}
                 </Tag>
               );
             })}
+            {crowded && (
+              <button
+                className="status-chip more-counters"
+                aria-expanded={expanded}
+                onClick={() => setExpanded((v) => !v)}
+              >
+                {expanded
+                  ? 'Hide counters'
+                  : `+${counters.length} counter${counters.length === 1 ? '' : 's'}`}
+              </button>
+            )}
           </div>
         )}
         <div
@@ -295,6 +328,107 @@ const PlayerTile = memo(function PlayerTile({
     </section>
   );
 });
+function TableInfo({ tv = false }: { tv?: boolean }) {
+  const game = useApp((s) => s.confirmed)!;
+  const busy = useApp((s) => s.pending > 0 || !!s.recovery);
+  const mode = useApp((s) => s.mode);
+  const ownedSeat = useApp((s) => s.room?.me.seatId);
+  const localSeat = useApp((s) => s.profile.mySeat);
+  const turn = game.turn.playerId;
+  const active =
+    turn && game.settings.turnTracking
+      ? game.teams
+        ? teamName(teamIndex(game, turn))
+        : game.archenemy && game.archenemy.playerId !== turn
+          ? 'The team'
+          : game.players[turn].name
+      : null;
+  const latest = game.history.at(-1);
+  const lastRoll = game.rolls[0];
+  const recent =
+    lastRoll && (!latest || lastRoll.at > latest.at)
+      ? lastRoll.winner
+        ? `${game.players[lastRoll.winner]?.name ?? 'Player'} chosen`
+        : lastRoll.kind === 'coin'
+          ? lastRoll.values[0] === 1
+            ? 'Heads'
+            : 'Tails'
+          : `${lastRoll.values.length}d${lastRoll.sides} · ${lastRoll.values.reduce((a, b) => a + b, 0)}`
+      : latest?.summary;
+  return (
+    <div className={tv ? 'tv-info' : 'empty-seat table-info'}>
+      <strong>
+        {game.status === 'ended'
+          ? 'Game ended'
+          : active
+            ? `Turn ${game.turn.number} · ${active}`
+            : 'Around the table'}
+      </strong>
+      <span title={recent}>{recent ?? 'No moves yet'}</span>
+      {!tv && !isSpectator() && (
+        <button
+          className="secondary"
+          disabled={busy || !isSeated()}
+          onClick={() => {
+            const playerId = preferredDicePlayer(game, { mode, ownedSeat, localSeat });
+            void act({ type: 'roll', kind: 'dice', sides: 20, count: 1, ...(playerId ? { playerId } : {}) });
+          }}
+        >
+          <Icon name="dice" size={16} />
+          Roll d20
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SpectatorTable() {
+  const game = useApp((s) => s.confirmed)!;
+  return (
+    <>
+      <div className={`tv-board seats-${game.order.length}`} aria-label="Spectator scoreboard" role="group">
+        {game.order.map((id, i) => {
+          const seat = game.players[id];
+          const active = game.settings.turnTracking && sharesTurn(game, id);
+          const statuses = playerStatuses(game, id).filter(
+            (s) => s.kind === 'poison' || (s.kind === 'commander-damage' && s.progress),
+          );
+          return (
+            <section
+              key={id}
+              className={`tv-seat ${seat.color} ${active ? 'active-turn' : ''} ${seat.eliminated ? 'eliminated' : ''}`}
+            >
+              <h3>{seat.name}</h3>
+              <strong
+                data-testid={`life-${i}`}
+                style={{ '--digits': Math.max(2, String(seat.life).length) } as CSSProperties}
+              >
+                {seat.life}
+              </strong>
+              <div>
+                {seat.eliminated ? (
+                  'Eliminated'
+                ) : (
+                  <>
+                    {game.teams && <span>{teamName(teamIndex(game, id))}</span>}
+                    {active && <span>Turn {game.turn.number}</span>}
+                    {statuses.map((s) => (
+                      <span key={s.key} className={s.warning ? 'warning-badge' : ''} title={s.description}>
+                        {s.progress ? `Damage ${s.value}/${s.progress.threshold}` : `Poison ${s.value}`}
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      <TableInfo tv />
+    </>
+  );
+}
+
 export function Board({
   openPlayer,
   openCommander,
@@ -311,6 +445,8 @@ export function Board({
   const seat = mode === 'room' ? room?.me.seatId : profile.mySeat;
   const { layout, automatic } = useTableLayout();
   const mine = profile.view === 'mine' && seat && game.players[seat];
+  const [tv, setTv] = useState(false);
+  const watching = isSpectator();
   const shared = layout === 'shared';
   const farCount = Math.ceil(game.order.length / 2),
     nearCount = Math.max(1, Math.floor(game.order.length / 2));
@@ -318,10 +454,22 @@ export function Board({
     <>
       {mode === 'room' && (
         <div className="view-switch">
-          <button className={!mine ? 'selected' : ''} onClick={() => void updateProfile({ view: 'table' })}>
+          {watching && (
+            <button className={tv ? 'selected' : ''} aria-pressed={tv} onClick={() => setTv(!tv)}>
+              TV view
+            </button>
+          )}
+          <button
+            className={!mine && !(watching && tv) ? 'selected' : ''}
+            onClick={() => {
+              setTv(false);
+              void updateProfile({ view: 'table' });
+            }}
+          >
             Table view
           </button>
           <button
+            hidden={watching}
             disabled={!seat}
             className={mine ? 'selected' : ''}
             onClick={() => void updateProfile({ view: 'mine' })}
@@ -330,7 +478,9 @@ export function Board({
           </button>
         </div>
       )}
-      {mine ? (
+      {watching && tv ? (
+        <SpectatorTable />
+      ) : mine ? (
         <div className="my-view">
           <PlayerTile
             id={seat!}
@@ -361,6 +511,7 @@ export function Board({
           data-layout={shared ? 'shared' : 'upright'}
           style={shared ? ({ '--table-columns': farCount * nearCount } as CSSProperties) : undefined}
         >
+          <BoardEffects />
           {game.order.map((id, i) => (
             <PlayerTile
               key={id}
@@ -375,12 +526,7 @@ export function Board({
               span={shared ? (i < farCount ? nearCount : farCount) : undefined}
             />
           ))}
-          {!shared && game.order.length > 2 && game.order.length % 2 === 1 && (
-            <div className="empty-seat">
-              <Sigil />
-              <span>A little room for magic.</span>
-            </div>
-          )}
+          {!shared && game.order.length > 2 && game.order.length % 2 === 1 && <TableInfo />}
         </div>
       )}
     </>

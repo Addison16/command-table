@@ -16,7 +16,13 @@ import '../styles/extras.css';
 
 // Rules text for 160-odd oversized cards stays out of the first download.
 let cards: Promise<Readonly<Record<string, PlaneCard>>> | undefined;
-const loadCards = () => (cards ??= import('../../shared/planeCards.js').then((m) => m.planeCards));
+const loadCards = () =>
+  (cards ??= import('../../shared/planeCards.js')
+    .then((m) => m.planeCards)
+    .catch((error) => {
+      cards = undefined;
+      throw error;
+    }));
 
 const dieFaces = {
   blank: { mark: '·', title: 'Blank', detail: 'Nothing happens.' },
@@ -25,23 +31,27 @@ const dieFaces = {
 } as const;
 
 function PlaneFace({ plane }: { plane: PlaneEntry }) {
+  const pending = useApp((s) => s.pending > 0 || !!s.recovery);
   const [card, setCard] = useState<PlaneCard>();
+  const [attempt, retry] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
   useEffect(() => {
     let current = true;
     setCard(undefined);
+    setFailed(false);
     setImageFailed(false);
     void loadCards()
       .then((all) => {
         if (current) setCard(all[plane.id]);
       })
       .catch(() => {
-        /* The name is still shown; the text arrives when the app can load it. */
+        if (current) setFailed(true);
       });
     return () => {
       current = false;
     };
-  }, [plane.id]);
+  }, [plane.id, attempt]);
   return (
     <article
       className={`plane-face ${plane.phenomenon ? 'phenomenon' : ''}`}
@@ -64,7 +74,21 @@ function PlaneFace({ plane }: { plane: PlaneEntry }) {
           {planeSets.find((set) => set.id === plane.set)?.name}
         </span>
         <h3>{plane.name}</h3>
-        <p>{card ? card.text : 'Loading the card text…'}</p>
+        {failed ? (
+          <div role="alert">
+            <p>Couldn’t load the card text. Check your connection and try again.</p>
+            <button className="secondary" onClick={() => retry((n) => n + 1)}>
+              Retry card text
+            </button>
+            {attempt > 0 && (
+              <button className="text-button" disabled={pending} onClick={() => window.location.reload()}>
+                Reload saved game
+              </button>
+            )}
+          </div>
+        ) : (
+          <p>{card ? card.text : 'Loading the card text…'}</p>
+        )}
       </div>
     </article>
   );
@@ -155,7 +179,8 @@ export function Planechase({ onClose }: { onClose: () => void }) {
                   ? face.detail
                   : 'Roll on your turn. The first roll is free; each extra roll costs one more mana.'}
                 {planechase.rolls > 0 &&
-                  ` ${planechase.rolls} ${planechase.rolls === 1 ? 'roll' : 'rolls'} this turn; the next costs {${planechase.rolls}}.`}
+                  ` ${planechase.rolls} ${planechase.rolls === 1 ? 'roll' : 'rolls'} this turn. The next costs {${planechase.rolls}}.`}
+                {face && !planechase.rolls && ' The next ordinary roll is free.'}
               </small>
             </span>
           </div>
@@ -169,6 +194,28 @@ export function Planechase({ onClose }: { onClose: () => void }) {
               Planeswalk
             </button>
           </div>
+          <div className="plane-actions">
+            <button
+              className="secondary"
+              disabled={!seated}
+              onClick={() => void act({ type: 'planarDie', effect: true })}
+            >
+              Roll from card effect
+            </button>
+            {!game.settings.turnTracking && host && (
+              <button
+                className="secondary"
+                disabled={!planechase.rolls}
+                onClick={() => void act({ type: 'resetPlanarCost' })}
+              >
+                New turn · Reset cost
+              </button>
+            )}
+          </div>
+          <p className="hint">
+            Card effects don’t increase the roll cost.{' '}
+            {game.settings.turnTracking ? 'Next turn resets it.' : 'Reset it at the start of each turn.'}
+          </p>
           <p className="hint">
             The plane you leave goes to the bottom of the deck. {planechase.deck.length} cards are in this
             planar deck. Card images load from Scryfall when you are online.

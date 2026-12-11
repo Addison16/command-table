@@ -4,7 +4,7 @@ import {
   archenemySetup,
   defaultSetup,
   teamOf,
-  turnOrder,
+  nextTurnPlayer,
   twoHeadedGiantSetup,
 } from '../../shared/game.js';
 import { planeEntry } from '../../shared/planes.js';
@@ -201,7 +201,7 @@ export function App() {
     setPresentation(undefined);
     void openHome().catch(report);
   }, [state.ready, state.confirmed]);
-  const eligible = game ? turnOrder(game) : [];
+  const nextPlayer = game ? nextTurnPlayer(game) : null;
   const outcome = game ? archenemyOutcome(game) : null;
   const canUndo =
     game &&
@@ -220,17 +220,11 @@ export function App() {
     !state.readOnly &&
     state.pending === 0 &&
     game.status === 'active' &&
-    eligible.length > 0 &&
+    !!nextPlayer &&
     (mode === 'local' || state.connected);
   const nextTurn = () => {
     if (!game || !canNext) return;
-    // A shared turn is recorded on the first active seat of that side.
-    const current = eligible.findIndex(
-      (id) =>
-        id === game.turn.playerId ||
-        (game.teams?.find((team) => team.includes(id)) ?? []).includes(game.turn.playerId ?? ''),
-    );
-    void act({ type: 'turn', playerId: eligible[(current + 1) % eligible.length], advance: true });
+    void act({ type: 'turn', playerId: nextPlayer, advance: true });
   };
   // Desktop shortcuts act only on the bare board, never while typing or in a sheet.
   const shortcuts = useRef({ active: false, undo: () => {}, next: () => {}, players: [] as string[] });

@@ -203,7 +203,7 @@ describe('Planechase and table markers', () => {
     expect(again.planechase).toMatchObject({ die: 'blank', rolls: 2 });
     expect(action(again, { type: 'undo' }).planechase).toEqual(chaos.planechase);
     const walked = action(again, { type: 'planeswalk' });
-    expect(walked.planechase).toMatchObject({ current: deck[1], position: 2, die: null, rolls: 0 });
+    expect(walked.planechase).toMatchObject({ current: deck[1], position: 2, die: null, rolls: 2 });
     let lap = walked;
     for (let step = 0; step < deck.length - 1; step++) lap = action(lap, { type: 'planeswalk' });
     expect(lap.planechase!.current).toBe(deck[0]);

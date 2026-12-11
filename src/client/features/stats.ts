@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { elapsed, isArchenemy, standingWinners } from '../../shared/game.js';
+import { elapsed, isArchenemy, standingWinners, teamIndex, teamName } from '../../shared/game.js';
 import type { Game } from '../../shared/schema.js';
 
 /** One finished game as this browser saw it. Stats never leave the device. */
@@ -21,6 +21,7 @@ export const statRecordSchema = z.object({
         life: z.number(),
         eliminated: z.boolean(),
         winner: z.boolean(),
+        side: z.string().min(1).max(20).optional(),
       }),
     )
     .min(1)
@@ -65,9 +66,48 @@ export function statRecord(game: Game, mode: 'local' | 'room', at: number): Stat
       life: game.players[id].life,
       eliminated: game.players[id].eliminated,
       winner: winners.includes(id),
+      ...(game.teams
+        ? { side: teamName(teamIndex(game, id)) }
+        : game.archenemy
+          ? { side: isArchenemy(game, id) ? 'Archenemy' : 'The team' }
+          : {}),
     })),
   };
 }
+/** Use seat indices within the record. Names need not be unique. */
+export function winnerOptions(record: StatRecord) {
+  const sides = new Map<string, number[]>();
+  if (record.players.every((player) => player.side)) {
+    record.players.forEach((player, index) => {
+      const key = player.side!;
+      const members = sides.get(key) ?? [];
+      members.push(index);
+      sides.set(key, members);
+    });
+  }
+  const groups = sides.size
+    ? [...sides].map(([name, seats]) => ({
+        label: name + ' · ' + seats.map((i) => record.players[i].name).join(' & '),
+        seats,
+      }))
+    : record.players.map((p, i) => ({ label: p.name + ' won', seats: [i] }));
+  const winners = record.players.flatMap((p, i) => (p.winner ? [i] : []));
+  const value = record.draw ? 'draw' : winners.join(',');
+  if (winners.length && !groups.some((group) => group.seats.join(',') === value))
+    groups.push({ label: winners.map((i) => record.players[i].name).join(' & ') + ' won', seats: winners });
+  return { groups, value, hasSides: sides.size > 0, winners };
+}
+export function correctResult(record: StatRecord, value: string): StatRecord {
+  const seats = value.split(',');
+  const next = {
+    ...record,
+    players: record.players.map((p, i) => ({ ...p, winner: seats.includes(String(i)) })),
+  };
+  if (value === 'draw') next.draw = true;
+  else delete next.draw;
+  return next;
+}
+
 /** What changed between two confirmed snapshots that the stats should know about. */
 export function statChange(
   previous: Game | undefined,

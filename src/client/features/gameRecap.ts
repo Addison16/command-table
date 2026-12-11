@@ -23,7 +23,7 @@ export type Recap = {
   /** Life totals over the game, in player order, when the game recorded them. */
   life?: { from: number; to: number; points: { t: number; l: number[] }[] };
   /** Time each player, or each side, spent on their turns, when turns were tracked. */
-  turns?: { key: string; name: string; time: string }[];
+  turns?: { key: string; name: string; time: string; ms: number }[];
 };
 
 /** The recap result that matches a winner recorded during the game. */
@@ -69,6 +69,7 @@ export function createRecap(game: Game, capturedAt: number, result = ''): Recap 
     key: share.key,
     name: share.name,
     time: recapDuration(share.ms),
+    ms: share.ms,
   }));
   return {
     gameId: game.id,
@@ -151,6 +152,25 @@ function box(ctx: CanvasRenderingContext2D, x: number, y: number, width: number,
   ctx.roundRect(x, y, width, height, r);
 }
 
+/** The log may combine quick taps. Report the largest change between samples. */
+export function lifeSummary(life: NonNullable<Recap['life']>) {
+  const values = life.points.flatMap((point) => point.l);
+  const low = Math.min(0, ...values),
+    high = Math.max(1, ...values);
+  const time = Math.max(1, life.to - life.from);
+  const x = (t: number) => Math.max(0, Math.min(1, (t - life.from) / time));
+  const y = (n: number) => (high - n) / (high - low);
+  let swing = { index: 0, delta: 0, t: life.from, after: life.points[0].l[0] };
+  life.points.forEach((point, i) => {
+    if (!i) return;
+    point.l.forEach((after, index) => {
+      const delta = after - life.points[i - 1].l[index];
+      if (Math.abs(delta) > Math.abs(swing.delta)) swing = { index, delta, t: point.t, after };
+    });
+  });
+  return { x, y, low, high, swing };
+}
+
 const GRAPH_HEIGHT = 330;
 /** A step line per player: life only ever changes at a recorded moment. */
 function lifeGraph(ctx: CanvasRenderingContext2D, recap: Recap, y: number) {
@@ -168,13 +188,9 @@ function lifeGraph(ctx: CanvasRenderingContext2D, recap: Recap, y: number) {
   ctx.fillStyle = muted;
   ctx.font = `600 18px ${bodyFont}`;
   ctx.fillText('LIFE OVER THE GAME', 92, y + 44);
-  const values = life.points.flatMap((point) => point.l);
-  const low = Math.min(0, ...values),
-    high = Math.max(1, ...values);
-  const span = Math.max(1, life.to - life.from);
-  const px = (t: number) =>
-    left + ((Math.min(life.to, Math.max(life.from, t)) - life.from) / span) * (right - left);
-  const py = (value: number) => bottom - ((value - low) / (high - low)) * (bottom - top);
+  const { low, high, x, y: scaleY } = lifeSummary(life);
+  const px = (t: number) => left + x(t) * (right - left);
+  const py = (value: number) => top + scaleY(value) * (bottom - top);
   ctx.font = `400 18px ${bodyFont}`;
   ctx.textAlign = 'right';
   for (const mark of low < 0 ? [low, 0, high] : [0, high]) {
@@ -236,7 +252,27 @@ function sigil(ctx: CanvasRenderingContext2D, x: number, y: number, size: number
   ctx.restore();
 }
 
-export async function renderRecap(recap: Recap): Promise<Blob> {
+function drawTurnShares(ctx: CanvasRenderingContext2D, turns: NonNullable<Recap['turns']>, y: number) {
+  const total = turns.reduce((sum, turn) => sum + turn.ms, 0);
+  ctx.fillStyle = muted;
+  ctx.font = `600 18px ${bodyFont}`;
+  ctx.fillText('TIME ON TURNS', 92, y + 36);
+  turns.forEach(({ ms, name, time }, index) => {
+    const top = y + 80 + index * 62;
+    ctx.fillStyle = white;
+    ctx.font = `500 23px ${bodyFont}`;
+    ctx.fillText(name, 92, top, 700);
+    ctx.textAlign = 'right';
+    ctx.fillText(time, 990, top);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff14';
+    ctx.fillRect(92, top + 10, 898, 6);
+    ctx.fillStyle = gold;
+    ctx.fillRect(92, top + 10, (898 * ms) / total, 6);
+  });
+}
+
+export async function renderRecap(recap: Recap, includeTurns = false): Promise<Blob> {
   // Use the bundled fonts when available; the system fallbacks also work offline.
   if (document.fonts) {
     await Promise.allSettled([
@@ -259,6 +295,7 @@ export async function renderRecap(recap: Recap): Promise<Blob> {
     396 +
     rows.reduce((height, row) => height + row.height + 16, 0) +
     (recap.life ? GRAPH_HEIGHT + 16 : 0) +
+    (includeTurns && recap.turns ? 62 * recap.turns.length + 60 : 0) +
     122;
   const background = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
   background.addColorStop(0, '#1b283a');
@@ -340,7 +377,11 @@ export async function renderRecap(recap: Recap): Promise<Blob> {
     ctx.textAlign = 'left';
     y += height + 16;
   }
-  if (recap.life) lifeGraph(ctx, recap, y);
+  if (recap.life) {
+    lifeGraph(ctx, recap, y);
+    y += GRAPH_HEIGHT + 16;
+  }
+  if (includeTurns && recap.turns) drawTurnShares(ctx, recap.turns, y);
   ctx.fillStyle = muted;
   ctx.font = `400 22px ${bodyFont}`;
   ctx.fillText('Until the next game.', 66, canvas.height - 76);

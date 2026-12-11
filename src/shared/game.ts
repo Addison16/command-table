@@ -131,18 +131,71 @@ export function archenemyOutcome(game: Game): 'team' | 'archenemy' | null {
   const team = teamOf(game);
   return team.length && team.every((id) => game.players[id].eliminated) ? 'archenemy' : null;
 }
-/** Who can take the next turn. In Archenemy the team shares one turn, recorded on its first active player. */
+// Keep empty sides in the ring so an eliminated turn holder still has a position.
+function turnSides(game: Game) {
+  if (game.teams) return game.teams;
+  if (game.archenemy) return [[game.archenemy.playerId], teamOf(game)];
+  return game.order.map((id) => [id]);
+}
 export function turnOrder(game: Game) {
-  const active = game.order.filter((id) => !game.players[id].eliminated);
-  if (game.teams)
-    return game.teams
-      .map((team) => team.find((id) => active.includes(id)))
-      .filter((id): id is string => !!id);
-  if (!game.archenemy) return active;
-  const villain = game.archenemy.playerId;
-  return [active.find((id) => id === villain), active.find((id) => id !== villain)].filter(
-    (id): id is string => !!id,
-  );
+  return turnSides(game)
+    .map((side) => side.find((id) => !game.players[id].eliminated))
+    .filter((id): id is string => !!id);
+}
+export function nextTurnPlayer(game: Game) {
+  const sides = turnSides(game);
+  const current = sides.findIndex((side) => side.includes(game.turn.playerId ?? ''));
+  for (let i = 1; i <= sides.length; i++) {
+    const next = sides[(current + i) % sides.length].find((id) => !game.players[id].eliminated);
+    if (next) return next;
+  }
+  return null;
+}
+
+/** One preview row per life pool. Loss applies per targeted player, gain only once. */
+export function groupLifeTotals(
+  game: Game,
+  { casterId, targetIds, loss, gain = 0 }: Extract<Command, { type: 'groupLife' }>,
+) {
+  const pools = new Map<
+    string,
+    { ids: string[]; before: number; after: number; targets: number; name: string }
+  >();
+  for (const id of [casterId, ...targetIds]) {
+    const ids = teammates(game, id);
+    const before = game.players[id].life;
+    const row = pools.get(ids[0]) ?? {
+      ids,
+      before,
+      after: before,
+      targets: 0,
+      name: game.teams ? teamName(teamIndex(game, id)) : game.players[id].name,
+    };
+    if (id === casterId) row.after += gain;
+    else {
+      row.after -= loss;
+      row.targets++;
+    }
+    pools.set(ids[0], row);
+  }
+  return [...pools.values()];
+}
+
+function openPlane(
+  deck: string[],
+  sets: NonNullable<Game['planechase']>['sets'],
+): NonNullable<Game['planechase']> {
+  // Rotate the shuffled deck without encountering any opening phenomena.
+  const start = deck.findIndex((id) => planeEntry(id)?.phenomenon === false);
+  if (start < 0) throw new Error('The planar deck needs a plane');
+  return {
+    deck: [...deck.slice(start), ...deck.slice(0, start)],
+    position: 1 % deck.length,
+    current: deck[start],
+    sets,
+    die: null,
+    rolls: 0,
+  };
 }
 export function isTeamTurn(game: Game) {
   return !!game.archenemy && !!game.turn.playerId && game.turn.playerId !== game.archenemy.playerId;
@@ -367,22 +420,15 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
         if (target.eliminated) throw new Error('Choose opponents still in the game');
         return target;
       });
-      // Each affected head costs its team the loss, so two heads lose it twice.
-      for (const target of targets) {
-        const life = bounded(target.life - c.loss, -LIMIT);
-        for (const id of teammates(g, target.id)) g.players[id].life = life;
-      }
-      if (c.gain) {
-        const life = bounded(caster.life + c.gain, -LIMIT);
-        for (const id of teammates(g, caster.id)) g.players[id].life = life;
+      for (const row of groupLifeTotals(g, c)) {
+        const life = bounded(row.after, -LIMIT);
+        for (const id of row.ids) g.players[id].life = life;
       }
       summary = `${caster.name}: ${targets.length} opponent${targets.length === 1 ? '' : 's'} lost ${c.loss} life each${c.gain ? `; gained ${c.gain} life` : ''}`;
       break;
     }
     case 'damage':
     case 'damageSet': {
-      if (commander!.ownerId === p!.id)
-        throw new Error('Choose another player’s commander as the damage source.');
       g.damageReceived[p!.id] ??= {};
       const old = g.damageReceived[p!.id][commander!.id] ?? 0;
       g.damageReceived[p!.id][commander!.id] = bounded(c.type === 'damage' ? old + c.amount : c.value);
@@ -557,16 +603,8 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
     }
     case 'shufflePlanes': {
       if (!ctx.planarDeck?.length) throw new Error('Missing shuffled planar deck');
-      // The first plane is turned face up as the game begins.
-      g.planechase = {
-        deck: ctx.planarDeck,
-        position: 1 % ctx.planarDeck.length,
-        current: ctx.planarDeck[0],
-        sets: c.sets,
-        die: null,
-        rolls: 0,
-      };
-      summary = `Planechase began on ${planeEntry(ctx.planarDeck[0])?.name ?? 'a new plane'} (${ctx.planarDeck.length}-card planar deck)`;
+      g.planechase = openPlane(ctx.planarDeck, c.sets);
+      summary = `Planechase began on ${planeEntry(g.planechase.current)?.name ?? 'a new plane'} (${ctx.planarDeck.length}-card planar deck)`;
       break;
     }
     case 'planeswalk': {
@@ -576,19 +614,28 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
       g.planechase.current = deck[position % deck.length];
       g.planechase.position = (position + 1) % deck.length;
       g.planechase.die = null;
-      g.planechase.rolls = 0;
       summary = `The table planeswalked to ${planeEntry(g.planechase.current)?.name ?? 'a new plane'}`;
       break;
     }
+    case 'resetPlanarCost':
+      if (!g.planechase) throw new Error('Shuffle the planar deck first');
+      if (g.settings.turnTracking) throw new Error('Advance the turn to reset the roll cost');
+      g.planechase.rolls = 0;
+      delete g.planechase.effectRolls;
+      g.planechase.die = null;
+      summary = 'New turn · planar die cost reset';
+      break;
     case 'planarDie': {
       if (!g.planechase) throw new Error('Shuffle the planar deck first');
       if (ctx.planarRoll === undefined) throw new Error('Missing recorded planar die roll');
       const face = planarFaces[ctx.planarRoll % planarFaces.length];
       g.planechase.die = face;
-      g.planechase.rolls = bounded(g.planechase.rolls + 1);
+      // A second identical face must still produce a distinct, undoable roll.
+      if (c.effect) g.planechase.effectRolls = bounded((g.planechase.effectRolls ?? 0) + 1);
+      else g.planechase.rolls = bounded(g.planechase.rolls + 1);
       summary = `${ctx.actor === 'This device' ? 'The planar die' : `${ctx.actor}’s planar die`} came up ${
         face === 'blank' ? 'blank' : face === 'chaos' ? 'chaos' : 'planeswalk'
-      }`;
+      }${c.effect ? ' (card effect)' : ''}`;
       break;
     }
     case 'endPlanechase':
@@ -605,7 +652,11 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
         ...(c.playerId ? { startedAt: ctx.now } : {}),
       };
       // Each turn starts with a fresh count of planar die rolls.
-      if (g.planechase && c.advance) g.planechase.rolls = 0;
+      if (g.planechase && c.advance) {
+        g.planechase.rolls = 0;
+        delete g.planechase.effectRolls;
+        g.planechase.die = null;
+      }
       summary = `Turn ${g.turn.number}: ${p?.name ?? 'cleared'}`;
       break;
     case 'turnTracking':
@@ -671,15 +722,7 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
       delete g.turnTime;
       if (g.planechase) {
         const { sets } = g.planechase;
-        if (ctx.planarDeck?.length)
-          g.planechase = {
-            deck: ctx.planarDeck,
-            position: 1 % ctx.planarDeck.length,
-            current: ctx.planarDeck[0],
-            sets,
-            die: null,
-            rolls: 0,
-          };
+        if (ctx.planarDeck?.length) g.planechase = openPlane(ctx.planarDeck, sets);
         else delete g.planechase;
       }
       g.lifeLog = [{ t: ctx.now, l: g.order.map((id) => startingLife(g.settings, isArchenemy(g, id))) }];
@@ -763,6 +806,9 @@ export function reduceGame(previous: Game, input: Command, ctx: Context): Game {
         actorId: ctx.actorId,
         actor: ctx.actor,
         operationId: ctx.operationId,
+        ...(c.type === 'damage' && c.amount > 0
+          ? { combat: { playerId: c.playerId, commanderId: c.commanderId } }
+          : {}),
         summary,
         at: ctx.now,
         revision: g.revision,
@@ -777,10 +823,7 @@ export function warnings(g: Game, playerId: string): string[] {
     p.life <= 0 ? 'Life ≤ 0' : '',
     g.settings.poison && p.poison >= g.settings.poisonThreshold ? `${p.poison} poison` : '',
     g.settings.commander &&
-    Object.entries(g.damageReceived[playerId] ?? {}).some(
-      ([commanderId, amount]) =>
-        g.commanders[commanderId]?.ownerId !== playerId && amount >= g.settings.commanderThreshold,
-    )
+    Object.values(g.damageReceived[playerId] ?? {}).some((amount) => amount >= g.settings.commanderThreshold)
       ? 'Commander damage'
       : '',
   ].filter(Boolean);

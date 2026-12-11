@@ -9,7 +9,7 @@ import {
   turnOrder,
 } from '../../shared/game.js';
 import { type Command, type Roll } from '../../shared/schema.js';
-import { act, isHost, isSeated, isSpectator, useApp, takeOver, report } from '../app/store.js';
+import { act, isHost, isSeated, isSpectator, useApp, takeOver, report, updateProfile } from '../app/store.js';
 import { planeEntry } from '../../shared/planes.js';
 import { TrackerOptions } from './Trackers.js';
 import { Field, Icon, Sheet, Toggle } from '../components/ui.js';
@@ -70,6 +70,23 @@ export function Utilities({
         ? { playerId }
         : {}),
     });
+  const favorites = profile.favoriteTools;
+  const tools = [
+    { id: 'group-life', label: 'Group life change', run: onGroupLife, disabled: !host || pending > 0 },
+    { id: 'card-lookup', label: 'Look up any card', run: () => open('card-lookup') },
+    { id: 'turn-tools', label: 'Storm count & mana pool', run: () => open('turn-tools') },
+    { id: 'coin', label: 'Flip a coin', run: () => roll('coin'), disabled: !enabled },
+    {
+      id: 'planechase',
+      label: game.planechase
+        ? `Planechase · ${planeEntry(game.planechase.current)?.name ?? 'planar deck'}`
+        : 'Planechase',
+      run: () => open('planechase'),
+    },
+    { id: 'dungeons', label: 'Dungeons', run: () => open('dungeons') },
+  ] as const;
+  const pinned = favorites.flatMap((id) => tools.filter((tool) => tool.id === id));
+  const shortcuts = [...new Set([...pinned, ...tools])];
   return (
     <Sheet
       title="A little luck & magic"
@@ -98,6 +115,39 @@ export function Utilities({
           </button>
         </div>
       )}
+      <div className="utility-grid" role="group" aria-label="Quick tools">
+        {shortcuts.map((tool) => (
+          <button
+            key={tool.id}
+            className={favorites.includes(tool.id) ? 'selected' : ''}
+            onClick={tool.run}
+            disabled={'disabled' in tool && tool.disabled}
+          >
+            {favorites.includes(tool.id) && <span aria-hidden="true">★</span>}
+            {tool.label}
+          </button>
+        ))}
+      </div>
+      <details className="utility-pins">
+        <summary>
+          Pin favorites <span>{favorites.length}/2 · this device</span>
+        </summary>
+        {tools.map(({ id, label }) => (
+          <Toggle
+            key={id}
+            checked={favorites.includes(id)}
+            disabled={favorites.length === 2 && !favorites.includes(id)}
+            onChange={(checked) =>
+              void updateProfile({
+                favoriteTools: checked ? [...favorites, id] : favorites.filter((value) => value !== id),
+              })
+            }
+          >
+            {label}
+          </Toggle>
+        ))}
+      </details>
+      {mode === 'room' && !isHost() && <p className="hint">Only the host can apply a group life change.</p>}
       <section className="detail-section first">
         <h3>
           <Icon name="dice" />
@@ -148,51 +198,7 @@ export function Utilities({
           </button>
         </div>
         {sides === 100 && <p className="hint">Percentile dice · 1–100. Double zero is 100.</p>}
-        <button className="secondary full" disabled={!enabled} onClick={() => roll('coin')}>
-          Flip a coin
-        </button>
         {game.status === 'ended' && <p className="hint">This game has ended. You can still roll dice.</p>}
-      </section>
-      <section className="detail-section">
-        <h3>
-          <Icon name="people" />
-          Group life change
-        </h3>
-        <p className="hint">Apply life loss to selected opponents, with optional life gain for the caster.</p>
-        <button className="secondary full" disabled={!host || pending > 0} onClick={onGroupLife}>
-          Group life change
-        </button>
-        {mode === 'room' && (
-          <p className="hint">
-            {isHost()
-              ? 'As host you can apply one effect to several seats. Players still record their own changes.'
-              : 'The host can apply a group effect. Otherwise each player records their own life changes.'}
-          </p>
-        )}
-      </section>
-      <section className="detail-section">
-        <h3>
-          <Icon name="card" />
-          Cards, planes & turn tools
-        </h3>
-        <button className="secondary full" onClick={() => open('card-lookup')}>
-          Look up any card
-        </button>
-        <button className="secondary full" onClick={() => open('planechase')}>
-          {game.planechase
-            ? `Planechase · ${planeEntry(game.planechase.current)?.name ?? 'planar deck'}`
-            : 'Planechase'}
-        </button>
-        <button className="secondary full" onClick={() => open('dungeons')}>
-          Dungeons
-        </button>
-        <button className="secondary full" onClick={() => open('turn-tools')}>
-          Storm count & mana pool
-        </button>
-        <p className="hint">
-          Read a card’s text and rulings, bring out a shared planar deck and die, venture into a dungeon, or
-          count spells and floating mana for a big turn.
-        </p>
       </section>
       <section className="detail-section">
         <h3>

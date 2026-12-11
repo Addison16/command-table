@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { notify, report, repository, useApp } from '../app/store.js';
 import { ask, downloadText, Field, Icon, Sheet } from '../components/ui.js';
 import { recapDuration } from './gameRecap.js';
-import { summarize, winRate, type StatRecord, type Tally } from './stats.js';
+import { winnerOptions, correctResult, summarize, winRate, type StatRecord, type Tally } from './stats.js';
 import '../styles/extras.css';
 
 function Table({ label, rows }: { label: string; rows: Tally[] }) {
@@ -35,6 +35,68 @@ const outcome = (record: StatRecord) => {
   return record.draw ? 'Draw' : winners.length ? `${winners.join(' & ')} won` : 'No winner recorded';
 };
 
+function ResultEditor({ record, save }: { record: StatRecord; save: (record: StatRecord) => void }) {
+  const { groups, value, hasSides, winners } = winnerOptions(record);
+  const [selected, setSelected] = useState<number[] | null>(null);
+  return (
+    <div>
+      <Field label="Result">
+        <select
+          aria-label={`Result of the ${new Date(record.endedAt).toLocaleDateString()} game`}
+          value={selected ? 'custom' : value}
+          onChange={(event) => {
+            const choice = event.target.value;
+            if (choice === 'custom') setSelected(winners);
+            else {
+              setSelected(null);
+              save(correctResult(record, choice));
+            }
+          }}
+        >
+          <option value="">No winner recorded</option>
+          <option value="draw">Draw</option>
+          {groups.map((group) => (
+            <option key={group.seats.join(',')} value={group.seats.join(',')}>
+              {group.label}
+            </option>
+          ))}
+          {!hasSides && <option value="custom">Choose multiple winners…</option>}
+        </select>
+      </Field>
+      {selected && (
+        <fieldset className="stat-winners">
+          <legend>Winning players</legend>
+          {record.players.map((p, i) => (
+            <label key={i}>
+              <input
+                type="checkbox"
+                checked={selected.includes(i)}
+                onChange={(e) =>
+                  setSelected(e.target.checked ? [...selected, i] : selected.filter((index) => index !== i))
+                }
+              />
+              {p.name}
+            </label>
+          ))}
+          <button
+            className="secondary"
+            disabled={!selected.length}
+            onClick={() => {
+              save(correctResult(record, selected.join(',')));
+              setSelected(null);
+            }}
+          >
+            Save winners
+          </button>
+          <button className="text-button" onClick={() => setSelected(null)}>
+            Cancel
+          </button>
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 /** Every finished game this browser has seen, and who tends to win them. */
 export function StatsSheet({ onClose }: { onClose: () => void }) {
   const version = useApp((s) => s.statsVersion);
@@ -57,15 +119,6 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
       .updateStats(update)
       .then(() => useApp.setState((s) => ({ statsVersion: s.statsVersion + 1 })))
       .catch(report);
-  const setWinner = (record: StatRecord, value: string) => {
-    const next: StatRecord = {
-      ...record,
-      players: record.players.map((player, index) => ({ ...player, winner: value === String(index) })),
-    };
-    if (value === 'draw') next.draw = true;
-    else delete next.draw;
-    change({ record: next });
-  };
   const importFile = (file: File | undefined) => {
     if (!file) return;
     if (file.size > 2_000_000) return report(new Error('Maximum stats file size is 2 MB'));
@@ -160,40 +213,7 @@ export function StatsSheet({ onClose }: { onClose: () => void }) {
                   {recapDuration(record.durationMs)}
                 </small>
                 <div className="stat-record-actions">
-                  <Field label="Result">
-                    <select
-                      aria-label={`Result of the ${new Date(record.endedAt).toLocaleDateString()} game`}
-                      value={
-                        record.draw
-                          ? 'draw'
-                          : record.players.filter((player) => player.winner).length === 1
-                            ? String(record.players.findIndex((player) => player.winner))
-                            : record.players.some((player) => player.winner)
-                              ? 'team'
-                              : ''
-                      }
-                      onChange={(event) => {
-                        if (event.target.value !== 'team') setWinner(record, event.target.value);
-                      }}
-                    >
-                      <option value="">No winner recorded</option>
-                      <option value="draw">Draw</option>
-                      {record.players.filter((player) => player.winner).length > 1 && (
-                        <option value="team">
-                          {record.players
-                            .filter((player) => player.winner)
-                            .map((player) => player.name)
-                            .join(' & ')}{' '}
-                          won
-                        </option>
-                      )}
-                      {record.players.map((player, index) => (
-                        <option key={index} value={index}>
-                          {player.name} won
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
+                  <ResultEditor record={record} save={(updated) => change({ record: updated })} />
                   <button
                     aria-label={`Remove the ${new Date(record.endedAt).toLocaleDateString()} game from stats`}
                     onClick={async () => {

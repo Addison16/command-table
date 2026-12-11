@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LIMIT } from '../../shared/schema.js';
-import { isArchenemy, opponentsOf } from '../../shared/game.js';
+import { groupLifeTotals, isArchenemy, opponentsOf } from '../../shared/game.js';
 import { isHost, notify, saveGroupLife, useApp } from '../app/store.js';
 import { Field, Icon, Sheet, Toggle } from '../components/ui.js';
 import '../styles/group-life.css';
@@ -39,10 +39,11 @@ export function GroupLife({ onClose }: { onClose: () => void }) {
     targets.length > 0 &&
     targets.every((player) => player && !player.eliminated && player.id !== casterId);
   const amountsValid = loss !== null && gain !== null;
-  const withinBounds =
-    amountsValid &&
-    (!caster || caster.life + gain <= LIMIT) &&
-    targets.every((player) => player && player.life - loss >= -LIMIT);
+  const rows =
+    caster && amountsValid && targets.every(Boolean)
+      ? groupLifeTotals(game, { type: 'groupLife', casterId, targetIds, loss, gain })
+      : [];
+  const withinBounds = rows.every((row) => Math.abs(row.after) <= LIMIT);
   const available =
     (state.mode === 'local' || (state.connected && isHost())) &&
     !state.readOnly &&
@@ -193,23 +194,20 @@ export function GroupLife({ onClose }: { onClose: () => void }) {
           <section className="group-life-preview" aria-label="Life change preview">
             <h3>Before you apply</h3>
             <ul>
-              <li className="group-life-caster">
-                <span>
-                  {caster.name}
-                  <small>Caster · {gain ? `gains ${gain}` : 'unchanged'}</small>
-                </span>
-                <strong>
-                  {caster.life} → {caster.life + gain}
-                </strong>
-              </li>
-              {targets.filter(Boolean).map((player) => (
-                <li key={player.id}>
+              {rows.map((row) => (
+                <li key={row.ids[0]} className={row.targets ? undefined : 'group-life-caster'}>
                   <span>
-                    {player.name}
-                    <small>Loses {loss}</small>
+                    {row.name}
+                    <small>
+                      {row.targets
+                        ? row.targets > 1
+                          ? `${row.targets} × ${loss} lost`
+                          : `Loses ${loss}`
+                        : `Caster · ${gain ? `gains ${gain}` : 'unchanged'}`}
+                    </small>
                   </span>
                   <strong>
-                    {player.life} → {player.life - loss}
+                    {row.before} → {row.after}
                   </strong>
                 </li>
               ))}
