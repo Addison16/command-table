@@ -11,8 +11,8 @@ test('the shared life preview agrees with apply, bounds and undo', async ({ page
   await button(page, 'Two-Headed Giant · 2 vs 2').click();
   await button(page, 'Utilities').click();
   await button(page, 'Group life change').click();
-  await page.getByLabel('Caster', { exact: true }).selectOption({ label: 'Player 1' });
-  const loss = page.getByLabel('Life lost per selected opponent');
+  await page.getByRole('combobox', { name: 'Caster', exact: true }).selectOption({ label: 'Player 1' });
+  const loss = page.getByRole('spinbutton', { name: 'Life lost per selected opponent', exact: true });
   await loss.fill('999999');
   const apply = button(page, 'Apply to 2 opponents');
   await expect(apply).toBeDisabled();
@@ -62,9 +62,9 @@ test('own commander damage is explicit, updates progress and can be undone', asy
   await quick(page);
   const damage = page.locator('[data-status="commander-damage"]').first();
   await damage.click();
-  await page.getByLabel('Damage from my own commander').check();
+  await page.getByRole('checkbox', { name: 'Damage from my own commander' }).check();
   await button(page, 'Player 1: Commander 1, 0 damage recorded').click();
-  await page.getByLabel('Damage amount', { exact: true }).fill('7');
+  await page.getByRole('spinbutton', { name: 'Damage amount', exact: true }).fill('7');
   await button(page, 'Apply damage').click();
   await expect(page.getByTestId('life-0')).toHaveText('33');
   await expect(damage.locator('.damage-progress')).toHaveCount(1);
