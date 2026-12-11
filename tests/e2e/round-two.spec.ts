@@ -65,6 +65,9 @@ test('storm count and mana pool last for the turn and clear when it passes', asy
 });
 
 test('a seat lists its life history and the recap shows time on turns', async ({ page }) => {
+  // Make grouping independent of the speed of the device driving the two taps.
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
   await page.goto('/');
   await page.getByRole('button', { name: 'Quick 4 · 40 life', exact: true }).click();
   await page.getByRole('button', { name: 'Utilities', exact: true }).click();
@@ -72,7 +75,8 @@ test('a seat lists its life history and the recap shows time on turns', async ({
   await closeUtilities(page);
   await page.getByRole('button', { name: 'Next turn', exact: true }).click();
   await page.getByRole('button', { name: "Decrease Player 1's life", exact: true }).click();
-  await page.waitForTimeout(1700);
+  await expect(page.getByText('Saved here', { exact: true })).toBeVisible();
+  await page.clock.setFixedTime(start + 1700);
   await page.getByRole('button', { name: "Increase Player 1's life", exact: true }).click();
   await page.getByRole('button', { name: "Increase Player 1's life", exact: true }).click();
   await page.getByRole('button', { name: 'Next turn', exact: true }).click();
