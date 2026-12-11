@@ -401,25 +401,25 @@ describe('game invariants', () => {
       expect(() => action(g, { type: 'set', playerId: id, field, value: -1 })).toThrow();
     expect(() => action(g, { type: 'adjust', playerId: id, field: 'life', delta: 999999 })).toThrow();
   });
-  it('rejects damage from either of a player’s own commanders without changing the game', () => {
+  it('tracks redirected combat damage from either owned commander, including corrections and undo', () => {
     const game = initial();
-    const original = structuredClone(game);
-    for (const playerId of game.order) {
-      const owned = Object.values(game.commanders).filter((commander) => commander.ownerId === playerId);
-      for (const commander of owned) {
-        const commands: Command[] = [
-          { type: 'damage', playerId, commanderId: commander.id, amount: 5, subtractLife: true },
-          { type: 'damage', playerId, commanderId: commander.id, amount: 5, subtractLife: false },
-          { type: 'damageSet', playerId, commanderId: commander.id, value: 5 },
-        ];
-        for (const command of commands) {
-          expect(() => action(game, command)).toThrow('Choose another player’s commander');
-          expect(game).toEqual(original);
-        }
-      }
+    const playerId = game.order[0];
+    for (const commander of Object.values(game.commanders).filter((c) => c.ownerId === playerId)) {
+      const hit = action(game, {
+        type: 'damage',
+        playerId,
+        commanderId: commander.id,
+        amount: 5,
+        subtractLife: true,
+      });
+      const corrected = action(hit, { type: 'damageSet', playerId, commanderId: commander.id, value: 21 });
+      expect(corrected.players[playerId].life).toBe(35);
+      expect(warnings(corrected, playerId)).toContain('Commander damage');
+      expect(action(corrected, { type: 'undo' }).damageReceived[playerId][commander.id]).toBe(5);
+      expect(action(hit, { type: 'undo' }).damageReceived).toEqual(game.damageReceived);
     }
   });
-  it('loads older self-damage records without counting them toward commander warnings', () => {
+  it('counts existing own-commander damage toward warnings without combining partners', () => {
     const game = initial();
     const playerId = game.order[0];
     const owned = Object.values(game.commanders).filter((commander) => commander.ownerId === playerId);
@@ -427,7 +427,7 @@ describe('game invariants', () => {
     game.damageReceived[playerId] = { [owned[0].id]: 21, [owned[1].id]: 30, [opponent.id]: 20 };
     const saved = gameSchema.parse(JSON.parse(JSON.stringify(game)));
     expect(saved).toEqual(game);
-    expect(warnings(saved, playerId)).toEqual([]);
+    expect(warnings(saved, playerId)).toContain('Commander damage');
     const hit = action(saved, {
       type: 'damage',
       playerId,

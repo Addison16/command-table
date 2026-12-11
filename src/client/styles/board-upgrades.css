@@ -1,0 +1,426 @@
+/* Brief feedback stays outside the hit targets. Motion settings apply to every layer. */
+@layer components {
+  .life-pulse,
+  .turn-sweep,
+  .combat-trail,
+  .combat-beam,
+  .combat-impact {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    opacity: 0;
+  }
+  .life-pulse {
+    inset: 0;
+    border-radius: inherit;
+    box-shadow:
+      inset 0 0 0 2px currentColor,
+      inset 0 0 26px color-mix(in srgb, currentColor 62%, transparent);
+    animation: life-edge 160ms ease-out;
+  }
+  .life-pulse.gain {
+    color: var(--gain);
+  }
+  .life-pulse.loss {
+    color: var(--loss);
+  }
+  @keyframes life-edge {
+    from {
+      opacity: 0.85;
+    }
+    to {
+      opacity: 0;
+    }
+  }
+  .turn-sweep {
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 3px;
+    background: linear-gradient(to right, transparent, var(--gold) 78%, var(--text), transparent);
+    filter: drop-shadow(0 1px 4px var(--gold));
+    animation: pass-turn 320ms ease-out;
+  }
+  @keyframes pass-turn {
+    from {
+      transform: translateX(-100%);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(100%);
+      opacity: 1;
+    }
+  }
+  .active-turn .seat-index {
+    color: var(--primary-text);
+    background: var(--primary-background);
+    border-color: transparent;
+  }
+  [data-table-finish='celestial'] .turn-sweep {
+    height: 18px;
+    background:
+      radial-gradient(circle at 16% 30%, var(--gold) 1.6px, transparent 2px),
+      radial-gradient(circle at 42% 74%, var(--text) 2px, transparent 2.5px),
+      radial-gradient(circle at 67% 26%, var(--gold) 1.6px, transparent 2px),
+      radial-gradient(circle at 85% 60%, var(--text) 1.5px, transparent 2px);
+    animation: trace-stars 720ms ease-out;
+  }
+  [data-table-finish='celestial'] .turn-sweep::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    clip-path: polygon(16% 27%, 42% 71%, 67% 23%, 85% 57%, 85% 63%, 67% 29%, 42% 77%, 16% 33%);
+  }
+  @keyframes trace-stars {
+    0% {
+      clip-path: inset(0 100% 0 0);
+      opacity: 1;
+    }
+    70% {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+    100% {
+      clip-path: inset(0);
+      opacity: 0;
+    }
+  }
+  .combat-trail {
+    position: fixed;
+    z-index: 20;
+    height: 0;
+    transform-origin: 0 0;
+    color: var(--player);
+    opacity: 1;
+  }
+  .combat-beam {
+    inset: -1.5px 0 auto;
+    height: 3px;
+    transform-origin: left center;
+    background: linear-gradient(to right, transparent, currentColor 82%, var(--text));
+    filter: drop-shadow(0 0 5px currentColor);
+    animation: commander-strike 310ms ease-out;
+  }
+  @keyframes commander-strike {
+    0% {
+      transform: scaleX(0);
+      opacity: 0;
+    }
+    35% {
+      opacity: 1;
+    }
+    75% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    100% {
+      transform: scaleX(1);
+      opacity: 0;
+    }
+  }
+  .combat-impact {
+    left: 100%;
+    top: 0;
+    width: 46px;
+    height: 46px;
+    margin: -23px;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+    animation: impact-ring 330ms 210ms ease-out;
+  }
+  @keyframes impact-ring {
+    from {
+      opacity: 1;
+      transform: scale(0.25);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.45);
+    }
+  }
+  [data-table-finish='tabletop'] .combat-impact {
+    width: 6px;
+    height: 6px;
+    margin: -3px;
+    border: none;
+    background: #ffe6a5;
+    box-shadow:
+      0 0 5px #ffb23a,
+      -12px 23px 2px #ffbf54,
+      14px -19px 1px #ff7b32,
+      22px 5px 2px #ffcf75,
+      -25px -13px 1px #ff9a35,
+      4px 16px 1px #ffd08b;
+    animation: embers 500ms 210ms ease-out;
+  }
+  @keyframes embers {
+    from {
+      opacity: 1;
+      transform: scale(0.2);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.6) rotate(25deg);
+    }
+  }
+  [data-table-finish='obsidian'] .combat-impact {
+    width: 78px;
+    height: 56px;
+    margin: -28px -39px;
+    background: #9fdaff;
+    border: 0;
+    border-radius: 0;
+    clip-path: polygon(
+      0 66%,
+      37% 42%,
+      34% 57%,
+      64% 26%,
+      61% 42%,
+      100% 8%,
+      57% 50%,
+      59% 36%,
+      41% 56%,
+      75% 89%,
+      36% 62%,
+      30% 66%,
+      33% 49%
+    );
+  }
+  .status-chip[data-status='commander-damage'] {
+    position: relative;
+    overflow: hidden;
+  }
+  .damage-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--player);
+    transition: width 0.18s ease-out;
+    pointer-events: none;
+  }
+  .is-warning .damage-progress {
+    background: var(--status-warning);
+  }
+  .more-counters {
+    font-size: 12px;
+  }
+  .table-info.empty-seat {
+    min-width: 0;
+    text-align: center;
+    gap: 6px;
+    padding: 6px;
+    font-size: 12px;
+    color: var(--soft-text);
+    background: var(--surface-subtle);
+  }
+  .table-info strong,
+  .tv-info strong {
+    color: var(--gold);
+  }
+  .table-info > span,
+  .table-info > strong {
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .table-info button {
+    min-height: 44px;
+    font-size: 13px;
+  }
+  .table-info button svg {
+    width: 16px;
+    height: 16px;
+    opacity: 1;
+  }
+  .tv-board {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(min-content, 1fr);
+  }
+  .tv-seat {
+    container-type: inline-size;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px;
+    gap: 5px;
+    background:
+      radial-gradient(ellipse at top, color-mix(in srgb, var(--player) 15%, transparent), transparent 86%),
+      var(--surface);
+    border-radius: 16px;
+    border: 2px solid var(--line);
+  }
+  .tv-seat.active-turn {
+    border-color: var(--gold);
+    box-shadow: inset 0 0 36px var(--accent-wash);
+  }
+  .tv-seat h3 {
+    font-size: clamp(14px, 7cqi, 32px);
+    color: var(--player-ink, var(--player));
+    overflow-wrap: anywhere;
+    margin: 0;
+    max-width: 100%;
+  }
+  .tv-seat strong {
+    font-size: min(calc(132cqi / var(--digits)), 20vh);
+    letter-spacing: -0.05em;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .tv-seat div {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    color: var(--soft-text);
+    font-size: clamp(12px, 5cqi, 22px);
+  }
+  .tv-seat .warning-badge {
+    font-size: inherit;
+  }
+  .tv-info {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+    text-align: center;
+    overflow-wrap: anywhere;
+    font-size: clamp(13px, 1.5vw, 21px);
+  }
+  .tv-info span {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .tv-board.seats-1 {
+    grid-template-columns: 1fr;
+  }
+  @media (min-width: 800px) {
+    .tv-board:is(.seats-5, .seats-6) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .tv-board:is(.seats-7, .seats-8) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+}
+@layer responsive {
+  .playing:has(.tv-board) .table-toolbar,
+  .view-switch button[hidden] {
+    display: none;
+  }
+  .playing:has(.tv-board) .view-switch {
+    display: flex;
+  }
+  .board .status-chip.is-warning {
+    order: -1;
+  }
+  .tile-content:has(.player-statuses) .life-delta:not(:empty) {
+    top: -13px;
+    right: 50%;
+    left: auto;
+    transform: translateX(50%);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+    line-height: 1;
+    padding: 1px 4px;
+  }
+  @media (orientation: portrait) and (max-width: 599px) {
+    .board:not(.seats-1, .seats-2) .player-statuses.status-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      padding-top: 2px;
+    }
+    .board .status-pair button {
+      padding: 2px;
+      min-height: 44px;
+      gap: 3px;
+      min-width: 0;
+    }
+    .board .status-pair .status-chip-label {
+      font-size: 11px;
+      letter-spacing: 0;
+      text-transform: lowercase;
+    }
+    .board .status-pair .status-chip-label:first-letter {
+      text-transform: uppercase;
+    }
+    .board .status-pair button svg {
+      display: none;
+    }
+    .board .status-pair .status-chip-value {
+      font-size: 12px;
+    }
+    .board:not(.seats-1, .seats-2) .tile-content {
+      padding: 2px 4px 4px;
+    }
+    .board .player-heading {
+      font-size: 13px;
+      min-height: 44px;
+      padding-block: 0;
+    }
+    .board .tile-content:has(.has-status):not(:has(.warning-badge)):not(.eliminated *) .player-heading {
+      padding-bottom: 12px;
+    }
+    .board .player-tile:not(.eliminated) .tile-foot.has-status:not(:has(.warning-badge)) {
+      position: absolute;
+      top: 29px;
+      left: 36px;
+      right: 6px;
+      min-height: 12px;
+      margin: 0;
+      justify-content: flex-start;
+      pointer-events: none;
+    }
+    .board .life-controls .hold {
+      height: 52px;
+    }
+    .board:not(.seats-1, .seats-2) :is(.digits-1, .digits-2) .life-total {
+      font-size: clamp(36px, 12.8vw, 52px);
+    }
+    .board .player-tile:has(.tile-trackers:not(:empty)) .life-delta:not(:empty) {
+      right: -34px;
+      transform: none;
+    }
+    .tv-board .tv-seat strong {
+      font-size: min(calc(132cqi / var(--digits)), 13vh);
+    }
+  }
+  @media (max-width: 369px) and (orientation: portrait) {
+    .board .status-pair button {
+      flex-direction: column;
+      gap: 1px;
+    }
+    .board .status-pair .status-chip-label {
+      font-size: 11px;
+    }
+    .board .status-pair .status-chip-value {
+      font-size: 13px;
+    }
+    .board .digits-3 .life-total {
+      font-size: 25px;
+    }
+    .board .digits-4 .life-total {
+      font-size: 21px;
+    }
+    .board .digits-5 .life-total {
+      font-size: 18px;
+    }
+    .board :is(.digits-6, .digits-7) .life-total {
+      font-size: 13px;
+    }
+  }
+}

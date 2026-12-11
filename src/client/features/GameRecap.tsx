@@ -1,11 +1,85 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Game } from '../../shared/schema.js';
-import { Field, Icon, Sheet } from '../components/ui.js';
+import { useApp } from '../app/store.js';
+import { Field, Icon, Sheet, Toggle } from '../components/ui.js';
 import { teamName } from '../../shared/game.js';
-import { createRecap, recordedResult, renderRecap, type Recap } from './gameRecap.js';
+import { createRecap, recordedResult, renderRecap, lifeSummary, type Recap } from './gameRecap.js';
 import '../styles/game-recap.css';
 
-type ImageAsset = { file: File; url: string; recap: Recap };
+type ImageAsset = { file: File; url: string; recap: Recap; includeTurns: boolean };
+
+function LifeReplay({ players, life }: { players: Recap['players']; life: NonNullable<Recap['life']> }) {
+  const [run, replay] = useState(0);
+  const full = useApp((s) => s.profile.effects === 'full');
+  const { x, y, high, low, swing } = lifeSummary(life);
+  const px = (t: number) => 10 + x(t) * 396;
+  const py = (n: number) => 10 + y(n) * 118;
+  const name = players[swing.index].name;
+  return (
+    <section className="life-replay" aria-label="Life summary">
+      <div>
+        <h3>Life over time</h3>
+        {full && (
+          <button className="secondary" onClick={() => replay((n) => n + 1)}>
+            Replay life changes
+          </button>
+        )}
+      </div>
+      <svg
+        role="img"
+        aria-label={`Life totals from start to ${life.to === life.from ? 'now' : 'last snapshot'}, range ${low} to ${high}`}
+        viewBox="0 0 416 138"
+      >
+        {[0, 0.5, 1].map((p) => (
+          <line key={p} x1="10" x2="406" y1={10 + p * 118} y2={10 + p * 118} stroke="var(--line)" />
+        ))}
+        <g key={run} className={run ? 'replaying' : ''}>
+          {players.map((p, i) => (
+            <path
+              key={p.id}
+              className={p.color}
+              stroke="var(--player-ink,var(--player))"
+              strokeWidth={swing.index === i ? 3 : 2}
+              fill="none"
+              d={`M10 ${py(life.points[0].l[i])} ${life.points
+                .slice(1)
+                .map((point) => `H${px(point.t)} V${py(point.l[i])}`)
+                .join(' ')} H406`}
+            />
+          ))}
+          {!!swing.delta && (
+            <circle
+              cx={px(swing.t)}
+              cy={py(swing.after)}
+              r="5"
+              stroke="var(--text)"
+              strokeWidth="2"
+              fill="var(--surface-inset)"
+            />
+          )}
+        </g>
+      </svg>
+      <div className="replay-names">
+        {players.map((p) => (
+          <span key={p.id} className={p.color}>
+            {p.name}
+          </span>
+        ))}
+      </div>
+      {!!swing.delta && (
+        <p>
+          Largest recorded change ·{' '}
+          <strong>
+            {name} {swing.delta > 0 ? '+' : ''}
+            {swing.delta}
+          </strong>{' '}
+          to {swing.after} life.
+        </p>
+      )}
+      <small>Rapid changes are grouped in this summary.</small>
+    </section>
+  );
+}
 
 function canShare(file: File) {
   try {
@@ -31,13 +105,14 @@ export function GameRecapSheet({
   const [asset, setAsset] = useState<ImageAsset | null>(null);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [includeTurns, setIncludeTurns] = useState(false);
   const recap = useMemo(() => createRecap(game, at, result), [game, at, result]);
-  const ready = asset?.recap === recap ? asset : null;
+  const ready = asset?.recap === recap && asset.includeTurns === includeTurns ? asset : null;
   useEffect(() => {
     let active = true;
     let url: string | undefined;
     setError('');
-    void renderRecap(recap)
+    void renderRecap(recap, includeTurns)
       .then((blob) => {
         if (!active) return;
         url = URL.createObjectURL(blob);
@@ -45,6 +120,7 @@ export function GameRecapSheet({
           file: new File([blob], `command-table-recap-${game.id.slice(0, 8)}.png`, { type: 'image/png' }),
           url,
           recap,
+          includeTurns,
         });
       })
       .catch((cause: unknown) => {
@@ -55,7 +131,7 @@ export function GameRecapSheet({
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [recap, game.id, attempt]);
+  }, [recap, game.id, attempt, includeTurns]);
 
   const share = async () => {
     if (!ready || sharing) return;
@@ -124,6 +200,12 @@ export function GameRecapSheet({
             ))}
           </select>
         </Field>
+      )}
+      {recap.life && <LifeReplay players={recap.players} life={recap.life} />}
+      {recap.turns && (
+        <Toggle checked={includeTurns} onChange={setIncludeTurns} disabled={sharing}>
+          Include turn times in PNG
+        </Toggle>
       )}
       <div className="recap-preview" aria-busy={!ready && !error}>
         {ready ? (

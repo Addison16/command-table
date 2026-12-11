@@ -386,9 +386,7 @@ test('quick damage saves life and the selected source together, remembers each s
   await expect(panel).toHaveCount(0);
 });
 
-test('damage controls exclude each recipient’s own commanders and ignore a remembered own source', async ({
-  page,
-}) => {
+test('own sources require explicit opt-in even when remembered', async ({ page }) => {
   await importGame(page, fixture());
   const game = await savedGame(page);
   for (const playerId of game.order.slice(0, 2)) {
@@ -461,20 +459,18 @@ test('damage controls exclude each recipient’s own commanders and ignore a rem
   }
 });
 
-test('a solo seat cannot record commander damage and retains its own partner tax controls', async ({
-  page,
-}) => {
+test('a solo seat can opt into own damage and retains its partner tax controls', async ({ page }) => {
   const setup = defaultSetup(1);
   setup.seats[0].commanders = ['Solo commander', 'Solo partner'];
   const game = createGame(setup, newId, Date.now());
   const playerId = game.order[0];
   const owned = Object.values(game.commanders);
-  // Older backups remain readable, but self-damage no longer produces badges or warnings.
+  // Older backups still expose recorded own commander damage and warnings.
   game.damageReceived[playerId] = { [owned[0].id]: 30 };
   await importGame(page, game);
   const tile = page.locator('.player-tile').first();
-  await expect(chip(tile, 'commander-damage').locator('.status-chip-value')).toHaveText('0');
-  await expect(chip(tile, 'commander-damage')).not.toHaveClass(/is-warning/u);
+  await expect(chip(tile, 'commander-damage').locator('.status-chip-value')).toHaveText('30');
+  await expect(chip(tile, 'commander-damage')).toHaveClass(/is-warning/u);
   await chip(tile, 'commander-damage').click();
   await expect(page.getByText('No opposing commanders are available.', { exact: true })).toBeVisible();
   await expect(page.locator('.commander-source')).toHaveCount(0);
@@ -486,6 +482,8 @@ test('a solo seat cannot record commander damage and retains its own partner tax
   await expect(page.getByRole('combobox', { name: 'Combat damage source', exact: true })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Record combat damage', exact: true })).toBeDisabled();
   await expect(page.locator('.damage-correction')).toHaveCount(0);
+  await page.getByLabel('Damage from my own commander').check();
+  await expect(page.locator('.damage-correction')).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'Record cast', exact: true })).toHaveCount(2);
   await page.getByRole('button', { name: 'Record cast', exact: true }).first().click();
   await expect(page.locator('.commander-casts').first().locator('.tax')).toContainText('+2');

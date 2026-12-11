@@ -43,6 +43,11 @@ const preferencesSchema = z
     accentColor: z.enum(accentColors.map((option) => option.id)).default(defaultAppearance.accentColor),
     tableFinish: z.enum(tableFinishes.map((option) => option.id)).default(defaultAppearance.tableFinish),
     effects: z.enum(['full', 'reduced', 'off']),
+    favoriteTools: z
+      .array(z.enum(['group-life', 'card-lookup', 'turn-tools', 'dungeons', 'planechase', 'coin']))
+      .max(2)
+      .default([])
+      .catch([]),
     audio: z.boolean(),
     haptics: z.boolean(),
     wake: z.boolean(),
@@ -84,6 +89,7 @@ export const initialProfile = (): Profile => ({
   installationId: newId(),
   ...defaultAppearance,
   effects: 'full',
+  favoriteTools: [],
   audio: false,
   haptics: false,
   wake: false,

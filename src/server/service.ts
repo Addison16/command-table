@@ -577,6 +577,7 @@ export class RoomService {
         'shufflePlanes',
         'planeswalk',
         'planarDie',
+        'resetPlanarCost',
         'endPlanechase',
       ].includes(c.type)
     )

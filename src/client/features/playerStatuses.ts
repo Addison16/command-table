@@ -8,6 +8,7 @@ export type PlayerStatus = {
   value: string;
   description: string;
   warning: boolean;
+  progress?: { source: string; percent: number; threshold: number };
 };
 
 /** Damage and tax shortcuts stay visible at zero; separate commanders never combine. */
@@ -30,7 +31,6 @@ export function playerStatuses(game: Game, playerId: string): PlayerStatus[] {
   const commanders = Object.values(game.commanders);
   if (game.settings.commander) {
     const received = commanders
-      .filter((commander) => commander.ownerId !== playerId)
       .map((commander) => ({ commander, amount: game.damageReceived[playerId]?.[commander.id] ?? 0 }))
       .filter(({ amount }) => amount > 0);
     const highest = Math.max(0, ...received.map(({ amount }) => amount));
@@ -44,6 +44,15 @@ export function playerStatuses(game: Game, playerId: string): PlayerStatus[] {
       key: 'commander-damage',
       label: 'DAMAGE',
       value: String(highest),
+      ...(highest
+        ? {
+            progress: {
+              source: game.players[received.find((row) => row.amount === highest)!.commander.ownerId].color,
+              percent: Math.min(100, (highest * 100) / game.settings.commanderThreshold),
+              threshold: game.settings.commanderThreshold,
+            },
+          }
+        : {}),
       description: `Highest commander damage received from one commander: ${highest}. ${sources ? `Recorded damage: ${sources}.` : 'No commander damage recorded.'} Warning at ${game.settings.commanderThreshold} from one commander.`,
       warning: highest >= game.settings.commanderThreshold,
     });

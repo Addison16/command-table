@@ -1,6 +1,6 @@
 {
   "name": "command-table",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,6 +12,8 @@
     "start": "node --env-file-if-exists=.env dist/server/server/index.js",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "release:check": "node scripts/check-release.mjs --package",
+    "pretest": "npm run release:check",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "backup": "node scripts/backup.mjs",

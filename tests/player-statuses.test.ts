@@ -56,15 +56,15 @@ describe('player card status summaries', () => {
     expect(tied.description).toContain("Sam's Korvold: 13");
   });
 
-  it('ignores legacy self-damage, includes eliminated opponents, and preserves final statuses', () => {
+  it('counts own commander damage, includes eliminated opponents, and preserves final statuses', () => {
     const { game, playerId, owned, opponents } = fixture();
     game.damageReceived[playerId] = { [owned[0].id]: 22, [opponents[0].id]: 7 };
     game.players[opponents[0].ownerId].eliminated = true;
     game.players[playerId].poison = 3;
     owned[0].casts = 2;
     const active = playerStatuses(game, playerId);
-    expect(active[0]).toMatchObject({ value: '7', warning: false });
-    expect(active[0].description).not.toContain("Rowan's Tymna");
+    expect(active[0]).toMatchObject({ value: '22', warning: true });
+    expect(active[0].description).toContain("Rowan's Tymna");
     expect(active[0].description).toContain("Mira's Atraxa: 7");
     game.players[playerId].eliminated = true;
     game.status = 'ended';

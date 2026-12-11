@@ -266,16 +266,19 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-For subsequent releases, use a new, unused version: update the package and lockfile together, add notes under `docs/releases/vX.Y.Z.md`, commit, and tag that commit. The historical v0.1.5 sequence was:
+For subsequent releases, choose an unused version. Run `npm version X.Y.Z --no-git-tag-version` to update both package files, add `docs/releases/vX.Y.Z.md`, and review the changes in a pull request. `npm test` checks the package and lockfile versions before the test suite. Once the release PR passes and is merged, generate the tag from the committed version on a clean checkout of the reviewed commit.
 
 ```sh
-npm version 0.1.5 --no-git-tag-version
-node scripts/check-release.mjs v0.1.5
-git add package.json package-lock.json docs/releases/v0.1.5.md
-git commit -m "Release v0.1.5"
-git tag v0.1.5
-git push origin main v0.1.5
+set -eu
+test -z "$(git status --porcelain)"
+tag="v$(node -p "require('./package.json').version")"
+node scripts/check-release.mjs "$tag"
+test -s "docs/releases/$tag.md"
+git tag "$tag"
+git push origin "refs/tags/$tag"
 ```
+
+If a previous tag failed the version check, keep it in place and use the new version. Retrying an unchanged mismatched tag will fail again.
 
 Release validation rejects a tag that differs from the package/lockfile version or lacks a source license. The same reusable verification workflow runs on PRs, `main`, and releases: lint, types, domain/storage/server tests, Chromium/WebKit, production PWA/HTTPS checks, and native container smoke tests for both architectures. Only a passing release builds and pushes the combined image, creates GitHub release notes, and attaches the Compose/environment files. Official actions are pinned to verified release commits. A failed release can be rerun; publication does not alter the running server.
 
