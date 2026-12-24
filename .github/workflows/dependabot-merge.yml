@@ -1,0 +1,50 @@
+name: Merge small Dependabot updates
+# Runs from main after Verify finishes. It never checks out or runs the pull request's code.
+on:
+  workflow_run:
+    workflows: [Verify]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/npm-minor-and-patch-') ||
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/docker/node-'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Merge if it is still exactly what Verify tested
+        run: |
+          set -euo pipefail
+          number=$(gh api -X GET "repos/$REPO/pulls" -f state=open -f base=main -f head="$OWNER:$BRANCH" \
+            --jq "map(select(.user.login == \"dependabot[bot]\" and .head.sha == \"$SHA\"))[0].number // empty")
+          if [ -z "$number" ]; then
+            echo "No open Dependabot pull request matches this run."
+            exit 0
+          fi
+          # Someone else's commit on the branch, other than an update from main, needs a person.
+          others=$(gh api "repos/$REPO/pulls/$number/commits?per_page=100" \
+            --jq '[.[] | select((.parents | length) == 1 and (.author.login // "") != "dependabot[bot]")] | length')
+          files=$(gh api "repos/$REPO/pulls/$number/files?per_page=100" \
+            --jq '[.[] | select(.filename | IN("package.json", "package-lock.json", "Dockerfile") | not)] | length')
+          if [ "$others" != 0 ] || [ "$files" != 0 ]; then
+            echo "Pull request $number has other changes; leaving it for review."
+            exit 0
+          fi
+          gh api -X PUT "repos/$REPO/pulls/$number/merge" -f merge_method=merge -f sha="$SHA"
+          # A merge by this token does not start Verify on main by itself.
+          gh workflow run ci.yml --repo "$REPO" --ref main

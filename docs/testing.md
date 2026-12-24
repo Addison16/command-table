@@ -6,9 +6,11 @@ Entries record results and deployment state at the time of each check; historica
 
 The build now writes Brotli and gzip copies of its scripts and styles and the server sends them itself, so phones that reach it without a compressing proxy download the opening scripts and styles as about **157 KB instead of 630 KB**. React and Zod moved to a separate `vendor` file that stays cached across app updates. The home screen keeps Quick 4 and the room buttons on the first screen of a sideways phone, and all seven dice fit one row at 390 px.
 
+Home gains **Same table again** and tiles for the other formats, and the Game menu is grouped into This game, Play again, and Share and save. Shared rooms now send phones only what changed: in a synthetic four-player game with full history, one life tap went from about **56.6 KB to 1.0 KB**. Older app versions keep receiving full games.
+
 Two intermittent WebKit failures on Dependabot pull requests were test races: a dice roll settling while the test clicked **Skip animation**, and a contrast audit running while a sheet was still fading in. Shared helpers in `tests/e2e/helpers.ts` cover both.
 
-ESLint, Prettier, TypeScript, the production build and all **309 unit/integration checks across 22 files** pass. The Chromium phone browser suite ran **136 cases** against the production build: 135 passed and one kept its existing environment guard. WebKit and the production offline checks run in the hosted checks.
+ESLint, Prettier, TypeScript, the production build and all **313 unit/integration checks across 24 files** pass. The Chromium phone browser suite ran **137 cases** against the production build: 136 passed and one kept its existing environment guard. WebKit and the production offline checks run in the hosted checks.
 
 This updates source without creating a release tag or publishing Docker images.
 

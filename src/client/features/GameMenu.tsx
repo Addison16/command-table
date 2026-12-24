@@ -201,6 +201,7 @@ export function GameMenu({ onClose, open }: { onClose: () => void; open: (sheet:
       }
       onClose={onClose}
     >
+      <h3 className="menu-heading">This game</h3>
       <div className="menu-list">
         <button onClick={() => open('layout')}>
           <Icon name="phone" />
@@ -212,27 +213,9 @@ export function GameMenu({ onClose, open }: { onClose: () => void; open: (sheet:
           <span>Game history</span>
           <Icon name="arrow" />
         </button>
-        <button
-          disabled={!!state.pending}
-          onClick={() => setRecap({ game: structuredClone(game), at: Date.now() + state.clockOffset })}
-        >
-          <Icon name="download" />
-          <span>Share game recap</span>
-          <Icon name="arrow" />
-        </button>
         <button disabled={!available || !isHost()} onClick={() => open('winner')}>
           <Icon name="crown" />
           <span>{game.result ? 'Change recorded winner' : 'Record winner'}</span>
-          <Icon name="arrow" />
-        </button>
-        <button onClick={() => open('stats')}>
-          <Icon name="people" />
-          <span>Playgroup stats</span>
-          <Icon name="arrow" />
-        </button>
-        <button onClick={() => open('settings')}>
-          <Icon name="settings" />
-          <span>Display & preferences</span>
           <Icon name="arrow" />
         </button>
         {state.mode === 'room' && (
@@ -242,11 +225,14 @@ export function GameMenu({ onClose, open }: { onClose: () => void; open: (sheet:
             <Icon name="arrow" />
           </button>
         )}
-        <button onClick={() => downloadText(gameExport(game), `command-table-${game.id.slice(0, 8)}.json`)}>
-          <Icon name="download" />
-          <span>Export game backup</span>
+        <button onClick={() => open('settings')}>
+          <Icon name="settings" />
+          <span>Display & preferences</span>
           <Icon name="arrow" />
         </button>
+      </div>
+      <h3 className="menu-heading">Play again</h3>
+      <div className="menu-list">
         <button
           disabled={!available || !isHost()}
           onClick={async () => {
@@ -269,6 +255,27 @@ export function GameMenu({ onClose, open }: { onClose: () => void; open: (sheet:
         <button onClick={() => open('new-game')}>
           <Icon name="plus" />
           <span>New game · change setup</span>
+          <Icon name="arrow" />
+        </button>
+      </div>
+      <h3 className="menu-heading">Share and save</h3>
+      <div className="menu-list">
+        <button
+          disabled={!!state.pending}
+          onClick={() => setRecap({ game: structuredClone(game), at: Date.now() + state.clockOffset })}
+        >
+          <Icon name="download" />
+          <span>Share game recap</span>
+          <Icon name="arrow" />
+        </button>
+        <button onClick={() => open('stats')}>
+          <Icon name="people" />
+          <span>Playgroup stats</span>
+          <Icon name="arrow" />
+        </button>
+        <button onClick={() => downloadText(gameExport(game), `command-table-${game.id.slice(0, 8)}.json`)}>
+          <Icon name="download" />
+          <span>Export game backup</span>
           <Icon name="arrow" />
         </button>
       </div>

@@ -6,6 +6,9 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Small updates merge themselves once checks pass, so give a bad release time to be pulled.
+    cooldown:
+      default-days: 5
     ignore:
       # @types/node follows the Node major in .nvmrc, which moves by hand.
       - dependency-name: '@types/node'

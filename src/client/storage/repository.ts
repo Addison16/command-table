@@ -73,6 +73,8 @@ const preferencesSchema = z
     view: z.enum(['table', 'mine']),
     mySeat: z.string().nullable(),
     setup: setupSchema.optional(),
+    /** The latest table with real names or commanders, for "Same table again". */
+    lastTable: setupSchema.optional().catch(undefined),
     // One unreadable entry must not lock the player out of their preferences.
     savedPlayers: z.array(savedPlayerSchema).max(MAX_SAVED_PLAYERS).default([]).catch([]),
   })
