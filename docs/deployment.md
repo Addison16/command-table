@@ -255,6 +255,10 @@ SMOKE_QEMU=/usr/local/bin/qemu-aarch64-static \
 
 This fallback is an emulation-only verification image, not the published runtime. It needs neither privileged binfmt installation nor changes to host packages. The [v0.1.0 release gate](https://github.com/Addison16/commanders-table/actions/runs/35163473158) also passed native amd64 and arm64 container checks on GitHub's Ubuntu runners.
 
+## Dependency updates
+
+Dependabot opens weekly pull requests for releases at least five days old. `dependabot-merge.yml` merges the npm minor/patch group and Node image digests by itself once every Verify job passes, and only while the branch holds nothing but Dependabot's own changes; it then starts Verify on main. GitHub Actions updates and major versions wait for you. Merging never publishes a release.
+
 ## Publishing a release
 
 Source is at `Addison16/command-table`. The primary image path is `ghcr.io/addison16/commandtable`; `ghcr.io/addison16/commanders-table` is retained as the compatibility image path. Future releases will publish the same application to both names. The workflow uses the repository owner's lowercase name, so a fork publishes under its own owner. Set `MTG_IMAGE` when consuming a fork's image. No Docker Hub account or stored registry password is needed: the workflow uses GitHub's scoped `GITHUB_TOKEN`.

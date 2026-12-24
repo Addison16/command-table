@@ -41,6 +41,7 @@ const paths: Record<string, ReactNode> = {
       <path d="M3 20v-2a6 6 0 0 1 12 0v2M16 5a3 3 0 0 1 0 6M19 20v-2a6 6 0 0 0-2-4" />
     </>
   ),
+  duel: <path d="M4 4l12 12M20 4 8 16M3 15l6 6M21 15l-6 6M5 19l-2 2M19 19l2 2" />,
   arrow: <path d="m9 5 7 7-7 7" />,
   phone: (
     <>

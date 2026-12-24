@@ -24,6 +24,7 @@ import { acquireEditorIdentity } from '../storage/tabIdentity.js';
 import { playCue, unlockAudio } from '../components/feedback.js';
 import { cacheAppearance } from '../features/appearance.js';
 import { statChange, statRecord } from '../features/stats.js';
+import { lastTable } from '../features/lastTable.js';
 
 let tabId = newId();
 try {
@@ -381,6 +382,9 @@ export async function startLocal(setup: Setup, source?: Game) {
   const game = source
     ? { ...structuredClone(source), id: newId(), revision: 0, undo: [], redo: [] }
     : createGame(setup, newId, Date.now());
+  const { localGame, profile } = useApp.getState();
+  // A quick game with default names must not replace the regular table.
+  const remembered = lastTable(game, lastTable(localGame, profile.lastTable));
   await repository.commit(game, undefined, true);
   disconnectRoom?.();
   useApp.setState({
@@ -397,7 +401,7 @@ export async function startLocal(setup: Setup, source?: Game) {
     clockOffset: 0,
     unresolved: [],
   });
-  await updateProfile({ lastMode: 'local', setup });
+  await updateProfile({ lastMode: 'local', setup, lastTable: remembered });
   channel?.postMessage('changed');
 }
 export async function resumeLocal(gameId?: string, reopen = false) {

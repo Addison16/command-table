@@ -1,5 +1,6 @@
 import { commandSeat, createGame, isRelative, reduceGame } from '../../shared/game.js';
 import { canUndoRoomAction } from '../../shared/permissions.js';
+import { applyGamePatch, type GamePatch } from '../../shared/gamePatch.js';
 import { newId } from '../../shared/random.js';
 import {
   PROTOCOL,
@@ -334,19 +335,26 @@ export async function connectRoom(roomId: string) {
     const view = await api<RoomView>(`/rooms/${roomId}`, undefined, controller.signal);
     if (generation !== gen) return;
     acceptView(view, (start + Date.now()) / 2);
-    const url = new URL(`/api/rooms/${roomId}/live?protocol=${PROTOCOL}`, location.href);
+    const url = new URL(`/api/rooms/${roomId}/live?protocol=${PROTOCOL}&patches=1`, location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     socket = new WebSocket(url);
+    // Patches follow the last game sent on this socket, not whatever HTTP fetched since.
+    let received: Game | undefined;
     socket.onmessage = (e) => {
       if (generation !== gen) return;
       try {
         const msg = JSON.parse(String(e.data)) as {
           type: string;
           view?: RoomView;
+          patch?: GamePatch;
           receipt?: Receipt;
           error?: string;
         };
         lastPong = Date.now();
+        if (msg.view) {
+          if (msg.patch) msg.view.game = applyGamePatch(received, msg.patch);
+          received = msg.view.game;
+        }
         if (msg.type === 'ready') {
           attempts = 0;
           useApp.setState({ connected: true });
