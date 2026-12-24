@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 
 const closeUtilities = (page: Page) =>
   page.getByRole('button', { name: 'Close A little luck & magic', exact: true }).click();
@@ -70,6 +71,7 @@ test('Planechase shares a plane and planar die, and the board shows where the ta
   const first = await plane.getByRole('heading').innerText();
   await page.getByRole('button', { name: 'Roll the planar die', exact: true }).click();
   await expect(page.getByTestId('planar-die-result')).toHaveText(/^(Blank|Chaos|Planeswalk)$/);
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);
   await page.getByRole('button', { name: 'Planeswalk', exact: true }).click();
@@ -105,6 +107,7 @@ test('a recorded winner is counted in playgroup stats and can be corrected', asy
   await expect(stats.getByTestId('stats-games')).toHaveText('1');
   const row = stats.getByRole('row', { name: /Player 3/ });
   await expect(row).toContainText('100%');
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);
   await stats.getByText('Recorded games', { exact: false }).click();

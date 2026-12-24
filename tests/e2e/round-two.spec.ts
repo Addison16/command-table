@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 
 const audit = async (page: Page) => {
+  await settleForAudit(page);
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(result.violations.map((v) => ({ id: v.id, elements: v.nodes.map((n) => n.target) }))).toEqual([]);
 };
