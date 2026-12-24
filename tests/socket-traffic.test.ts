@@ -5,8 +5,9 @@ import { buildApp } from '../src/server/app.js';
 import { readConfig } from '../src/server/config.js';
 import { createGame, defaultSetup } from '../src/shared/game.js';
 import { csrfFor, hash } from '../src/server/service.js';
-import type { Receipt, RoomView } from '../src/shared/schema.js';
-type Frame = { type: string; view?: RoomView; receipt?: Receipt };
+import { applyGamePatch, type GamePatch } from '../src/shared/gamePatch.js';
+import type { Game, Receipt, RoomView } from '../src/shared/schema.js';
+type Frame = { type: string; view?: RoomView; patch?: GamePatch; receipt?: Receipt };
 async function until(predicate: () => boolean) {
   const deadline = Date.now() + 3000;
   while (!predicate()) {
@@ -98,6 +99,72 @@ describe('shared socket delivery and command budgets', () => {
         });
       });
       expect(denied).toBe(503);
+    } finally {
+      for (const socket of sockets) socket.terminate();
+      await app.close();
+    }
+  });
+  it('sends only changes to phones that ask for them, and full games to everyone else', async () => {
+    const config = readConfig({ PUBLIC_ORIGIN: 'http://localhost:8080', ALLOW_INSECURE_HTTP: 'true' });
+    const { app, service } = await buildApp({ config, filename: ':memory:' });
+    const sockets: WebSocket[] = [];
+    try {
+      const origin = await app.listen({ host: '127.0.0.1', port: 0 });
+      const host = service.session(undefined, true);
+      const room = service.create(
+        hash(host.token),
+        createGame(defaultSetup(), randomUUID, Date.now()),
+        'Host',
+      );
+      const connect = (query: string) => {
+        const frames: Frame[] = [];
+        const socket = new WebSocket(
+          `${origin.replace('http:', 'ws:')}/api/rooms/${room.id}/live?protocol=1${query}`,
+          { headers: { origin: config.publicOrigin, cookie: `mtg_guest=${host.token}` } },
+        );
+        sockets.push(socket);
+        socket.on('message', (raw) => frames.push(JSON.parse(String(raw))));
+        return { socket, frames };
+      };
+      const current = connect('&patches=1'),
+        older = connect('');
+      const send = async (command: object, count: number) => {
+        const view = service.view(room.id, hash(host.token));
+        current.socket.send(
+          JSON.stringify({
+            type: 'command',
+            csrf: csrfFor(host.token),
+            envelope: {
+              protocolVersion: 1,
+              roomId: room.id,
+              gameId: view.gameId,
+              baseRevision: view.revision,
+              operationId: randomUUID(),
+              command,
+            },
+          }),
+        );
+        await until(
+          () =>
+            current.frames.filter((f) => f.type === 'ack').length === count &&
+            older.frames.at(-1)?.view?.revision === view.revision + 1,
+        );
+      };
+      await until(() => !!current.frames.length && !!older.frames.length);
+      for (let i = 1; i <= 3; i++)
+        await send({ type: 'adjust', playerId: room.me.seatId!, field: 'life', delta: -1 }, i);
+      await send({ type: 'rematch' }, 4);
+      let game: Game | undefined;
+      for (const frame of current.frames)
+        if (frame.view) game = frame.patch ? applyGamePatch(game, frame.patch) : frame.view.game;
+      expect(game).toEqual(service.view(room.id, hash(host.token)).game);
+      const acks = current.frames.filter((f) => f.type === 'ack');
+      expect(acks.slice(0, 3).every((f) => f.patch && !f.view!.game)).toBe(true);
+      // A new match has nothing in common with the last one.
+      expect(acks[3].patch).toBeUndefined();
+      expect(acks[3].view!.game).toBeDefined();
+      expect(older.frames.every((f) => !f.patch)).toBe(true);
+      expect(older.frames.at(-1)!.view!.game).toEqual(game);
     } finally {
       for (const socket of sockets) socket.terminate();
       await app.close();

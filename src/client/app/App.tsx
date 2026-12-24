@@ -33,6 +33,7 @@ import { gameMoments, stillWinner } from '../features/gameMoments.js';
 import { useTableLayout } from '../features/useTableLayout.js';
 import { Enhancements, PwaUpdates } from '../features/BrowserEnhancements.js';
 import { RecentGames } from '../features/RecentGames.js';
+import { lastTable, tableSummary } from '../features/lastTable.js';
 import { QuickThemes } from '../features/AppearanceOptions.js';
 
 const SetupSheet = lazy(() => import('../features/Setup.js').then((m) => ({ default: m.SetupSheet })));
@@ -201,6 +202,7 @@ export function App() {
     setPresentation(undefined);
     void openHome().catch(report);
   }, [state.ready, state.confirmed]);
+  const sameTable = lastTable(state.localGame, profile.lastTable);
   const nextPlayer = game ? nextTurnPlayer(game) : null;
   const outcome = game ? archenemyOutcome(game) : null;
   const canUndo =
@@ -428,30 +430,44 @@ export function App() {
                     Join room
                   </button>
                 </div>
+                {sameTable && (
+                  <button
+                    className="secondary full home-same-table"
+                    aria-label={`Same table again: ${tableSummary(sameTable)}`}
+                    disabled={state.recovery}
+                    onClick={() => void startLocal(sameTable).catch(report)}
+                  >
+                    <Icon name="rotate" size={18} />
+                    <span>
+                      <strong>Same table again</strong>
+                      <small>{tableSummary(sameTable)}</small>
+                    </span>
+                    <Icon name="arrow" size={18} />
+                  </button>
+                )}
+                <div className="home-formats" role="group" aria-label="Other formats">
+                  {(
+                    [
+                      ['duel', 'Quick 2', '20 life', () => defaultSetup(2, false)],
+                      ['people', 'Two-Headed Giant', '2 vs 2', twoHeadedGiantSetup],
+                      ['scheme', 'Archenemy', '1 vs 3', archenemySetup],
+                    ] as const
+                  ).map(([icon, name, detail, make]) => (
+                    <button
+                      key={name}
+                      aria-label={`${name} · ${detail}`}
+                      disabled={state.recovery}
+                      onClick={() => void startLocal(make()).catch(report)}
+                    >
+                      <Icon name={icon} size={22} />
+                      <strong>{name}</strong>
+                      <small>{detail}</small>
+                    </button>
+                  ))}
+                </div>
                 <div className="home-secondary-actions">
                   <button className="text-button" disabled={state.recovery} onClick={() => setup('local')}>
                     Set up a game
-                  </button>
-                  <button
-                    className="text-button"
-                    disabled={state.recovery}
-                    onClick={() => void startLocal(defaultSetup(2, false)).catch(report)}
-                  >
-                    Quick 2 · 20 life
-                  </button>
-                  <button
-                    className="text-button"
-                    disabled={state.recovery}
-                    onClick={() => void startLocal(twoHeadedGiantSetup()).catch(report)}
-                  >
-                    Two-Headed Giant · 2 vs 2
-                  </button>
-                  <button
-                    className="text-button"
-                    disabled={state.recovery}
-                    onClick={() => void startLocal(archenemySetup()).catch(report)}
-                  >
-                    Archenemy · 1 vs 3
                   </button>
                   <button className="text-button" onClick={() => open('stats')}>
                     Playgroup stats

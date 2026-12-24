@@ -8,12 +8,13 @@ import { resolve, join, dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { z, ZodError } from 'zod';
 import type { WebSocket } from 'ws';
-import { idSchema, nameSchema, PROTOCOL, type RoomView } from '../shared/schema.js';
+import { idSchema, nameSchema, PROTOCOL, type Game, type RoomView } from '../shared/schema.js';
 import { readConfig, type Config } from './config.js';
 import { openDatabase } from './database.js';
 import { csrfFor, hash, HttpError, RoomService, validCsrf } from './service.js';
 import { cardLookup, CardLookupError, type CardLookupService } from './cards.js';
 import { deckLookup, type DeckLookupService } from './decks.js';
+import { diffGame, type GamePatch } from '../shared/gamePatch.js';
 import { TrafficBudget } from './traffic.js';
 import { Operations, errorKind } from './operations.js';
 
@@ -205,6 +206,9 @@ export async function buildApp(
     sampledAt: number;
     lastRevision?: number;
     lastPresence?: number;
+    /** Phones that ask for it get only what changed since the last game sent here. */
+    patches: boolean;
+    lastGame?: Game;
   };
   const clients = new Set<Client>();
   const byRoom = new Map<string, Set<Client>>();
@@ -226,6 +230,18 @@ export async function buildApp(
     group?.delete(client);
     if (!group?.size) index.delete(id);
   };
+  // Everyone at a table usually moves between the same two states.
+  const patchCache = new WeakMap<Game, WeakMap<Game, string>>();
+  const encodePatch = (previous: Game, next: Game) => {
+    let targets = patchCache.get(previous);
+    if (!targets) patchCache.set(previous, (targets = new WeakMap()));
+    let text = targets.get(next);
+    if (text === undefined) {
+      const patch: GamePatch | undefined = diffGame(previous, next);
+      targets.set(next, (text = patch ? JSON.stringify(patch) : ''));
+    }
+    return text;
+  };
   const safeSend = (client: Client, data: Record<string, unknown> & { view?: RoomView }) => {
     if (client.socket.readyState !== 1) return;
     if (client.socket.bufferedAmount > 1_000_000) {
@@ -233,11 +249,17 @@ export async function buildApp(
       return;
     }
     const metadata = JSON.stringify({ ...data, view: undefined });
-    const encoded = data.view
-      ? `${metadata.slice(0, -1)},"view":${service.serializeView(data.view)}}`
-      : metadata;
+    let encoded = metadata;
+    if (data.view) {
+      const next = data.view.game;
+      const patch = client.patches && client.lastGame && next ? encodePatch(client.lastGame, next) : '';
+      encoded = patch
+        ? `${metadata.slice(0, -1)},"view":${JSON.stringify({ ...data.view, game: undefined })},"patch":${patch}}`
+        : `${metadata.slice(0, -1)},"view":${service.serializeView(data.view)}}`;
+    }
     client.socket.send(encoded);
     if (data.view) {
+      if (client.patches) client.lastGame = data.view.game;
       client.lastRevision = data.view.revision;
       client.lastPresence = presenceVersion.get(client.roomId) ?? 0;
     }
@@ -315,6 +337,7 @@ export async function buildApp(
         alive: true,
         tokens: 160,
         sampledAt: Date.now(),
+        patches: (req.query as { patches?: string }).patches === '1',
       };
       clients.add(client);
       addClient(byRoom, id, client);
