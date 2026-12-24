@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 
 async function openLayout(page: Page) {
   await page.getByRole('button', { name: 'Game menu', exact: true }).click();
@@ -18,6 +19,7 @@ test('shared table faces both sides, enlarges touch controls and remembers local
     'aria-pressed',
     'true',
   );
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);
   await page.getByRole('button', { name: 'Back to game', exact: true }).click();

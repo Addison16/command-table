@@ -53,5 +53,17 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': { target: `http://127.0.0.1:${process.env.PORT ?? 8080}`, ws: true } },
   },
-  build: { outDir: 'dist/client', target: ['es2022', 'safari16.4'], chunkSizeWarningLimit: 650 },
+  build: {
+    outDir: 'dist/client',
+    target: ['es2022', 'safari16.4'],
+    chunkSizeWarningLimit: 650,
+    rolldownOptions: {
+      output: {
+        // Libraries change far less often than the app, so an update can reuse the cached copy.
+        codeSplitting: {
+          groups: [{ name: 'vendor', test: /node_modules[\\/](?:react|react-dom|scheduler|zod)[\\/]/ }],
+        },
+      },
+    },
+  },
 });

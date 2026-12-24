@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 import { createGame, defaultSetup } from '../../src/shared/game.js';
 import { newId } from '../../src/shared/random.js';
 import type { CommanderCard } from '../../src/shared/cards.js';
@@ -341,6 +342,7 @@ test('quick damage saves life and the selected source together, remembers each s
   }
   await amount.fill('7');
   await expect(panel.locator('.quick-damage-preview')).toContainText('40 → 33');
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page })
     .include('.sheet')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
@@ -626,6 +628,7 @@ test('status rows with partner artwork remain legible and leave touch controls u
   await expect(page.getByTestId('life-0')).toHaveText('39');
   await expect(page.getByTestId('life-7')).toHaveText('41');
   await page.bringToFront();
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page })
     .include('.board')
     .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])

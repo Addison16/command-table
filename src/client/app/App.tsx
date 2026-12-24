@@ -348,8 +348,7 @@ export function App() {
               <div>
                 <div className="eyebrow gold">GOOD COMPANY. GREAT GAMES.</div>
                 <h1>
-                  Gather.
-                  <br />
+                  Gather. <br />
                   <em>Let the magic happen.</em>
                 </h1>
                 <p className="hero-description">Life, legends, and a little luck. We’ll keep count.</p>
@@ -443,16 +442,16 @@ export function App() {
                   <button
                     className="text-button"
                     disabled={state.recovery}
-                    onClick={() => void startLocal(archenemySetup()).catch(report)}
+                    onClick={() => void startLocal(twoHeadedGiantSetup()).catch(report)}
                   >
-                    Archenemy · 1 vs 3
+                    Two-Headed Giant · 2 vs 2
                   </button>
                   <button
                     className="text-button"
                     disabled={state.recovery}
-                    onClick={() => void startLocal(twoHeadedGiantSetup()).catch(report)}
+                    onClick={() => void startLocal(archenemySetup()).catch(report)}
                   >
-                    Two-Headed Giant · 2 vs 2
+                    Archenemy · 1 vs 3
                   </button>
                   <button className="text-button" onClick={() => open('stats')}>
                     Playgroup stats
