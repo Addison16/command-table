@@ -4,7 +4,7 @@ Entries record results and deployment state at the time of each check; historica
 
 ## December 24 repairs and faster first load
 
-The build now writes Brotli and gzip copies of its scripts and styles and the server sends them itself, so phones that reach it without a compressing proxy download the opening scripts and styles as about **157 KB instead of 628 KB**. React and Zod moved to a separate `vendor` file that stays cached across app updates. The home screen keeps Quick 4 and the room buttons on the first screen of a sideways phone, and all seven dice fit one row at 390 px.
+The build now writes Brotli and gzip copies of its scripts and styles and the server sends them itself, so phones that reach it without a compressing proxy download the opening scripts and styles as about **157 KB instead of 630 KB**. React and Zod moved to a separate `vendor` file that stays cached across app updates. The home screen keeps Quick 4 and the room buttons on the first screen of a sideways phone, and all seven dice fit one row at 390 px.
 
 Two intermittent WebKit failures on Dependabot pull requests were test races: a dice roll settling while the test clicked **Skip animation**, and a contrast audit running while a sheet was still fading in. Shared helpers in `tests/e2e/helpers.ts` cover both.
 
