@@ -2,7 +2,7 @@
 
 A mobile-first companion for a physical Magic table. Track one to eight players on **One device**, or create a **Shared room** and invite friends by code, link, or QR. Players join in a browser with no accounts or client installation. Hosts run the app with Docker.
 
-Start with the [Docker installation](#docker) below to host on your own computer or server and receive app updates. See the [v0.5.0 changes](docs/releases/v0.5.0.md) for compact boards, new visuals and rules fixes, the [v0.4.1 release notes](docs/releases/v0.4.1.md) for the latest security fixes and the [v0.4.0 release notes](docs/releases/v0.4.0.md) for what is new: Two-Headed Giant, Planechase, dungeons, playgroup stats, saved players, spectator links, simulated dice and more.
+Start with the [Docker installation](#docker) below to host on your own computer or server and receive app updates. See the [v0.5.2 changes](docs/releases/v0.5.2.md) for compact boards, new visuals and rules fixes, the [v0.4.1 release notes](docs/releases/v0.4.1.md) for the latest security fixes and the [v0.4.0 release notes](docs/releases/v0.4.0.md) for what is new: Two-Headed Giant, Planechase, dungeons, playgroup stats, saved players, spectator links, simulated dice and more.
 
 **Source-available for noncommercial use:** free to use, modify, and share under the [PolyForm Noncommercial License 1.0.0](LICENSE). Commercial use is not licensed. See [licensing](#publication-and-project-scope) for the scope and earlier releases.
 
