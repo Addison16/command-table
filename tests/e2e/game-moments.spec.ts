@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 
 async function eliminate(page: Page, name: string) {
   await page.getByRole('button', { name: `${name} details`, exact: true }).click();
@@ -73,6 +74,7 @@ test('an elimination notice comes and goes, and the last player standing is decl
   await expect(winner).toContainText('LAST PLAYER STANDING');
   await expect(winner).toContainText('40 life');
   await expect(page.getByRole('button', { name: 'Close Player 3', exact: true })).toHaveCount(0);
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page }).include('.victory-screen').analyze();
   expect(audit.violations).toEqual([]);
 

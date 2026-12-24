@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 
 test('archenemy setup marks the villain, runs the scheme deck, and shares the team turn', async ({
   page,
@@ -16,6 +17,7 @@ test('archenemy setup marks the villain, runs the scheme deck, and shares the te
     'aria-pressed',
     'true',
   );
+  await settleForAudit(page);
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
   await setup.getByRole('button', { name: 'Let’s play', exact: true }).click();
 

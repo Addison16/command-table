@@ -13,6 +13,14 @@ const config = readConfig({
 });
 const { app } = await buildApp({ config, filename: ':memory:' });
 const upstream = await app.listen({ host: '127.0.0.1', port: 0 });
+// Phones on a LAN reach this server without a compressing proxy in front of it.
+const entry = (await app.inject('/')).body.match(/\/assets\/index-[\w-]+\.js/)[0];
+for (const encoding of ['br', 'gzip']) {
+  const asset = await app.inject({ url: entry, headers: { 'accept-encoding': encoding } });
+  expect(asset.statusCode).toBe(200);
+  expect(asset.headers['content-encoding']).toBe(encoding);
+  expect(asset.headers['content-type']).toContain('javascript');
+}
 try {
   for (const [name, engine] of Object.entries({ chromium, webkit })) {
     let available = true;

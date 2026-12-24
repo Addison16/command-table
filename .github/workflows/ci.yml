@@ -7,6 +7,11 @@ on:
     branches: [main]
 permissions:
   contents: read
+# A newer push to a pull request replaces the run still testing the old one.
+# Runs on main and for releases always finish.
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   app:
     runs-on: ubuntu-24.04

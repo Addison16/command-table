@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit } from './helpers.js';
 import { readFileSync } from 'node:fs';
 import type { CommanderCard } from '../../src/shared/cards.js';
 import type { RoomView } from '../../src/shared/schema.js';
@@ -96,6 +97,7 @@ test('joining players choose their name and partners, revise a pending request, 
     await guest.getByLabel('Commander 1 name', { exact: true }).fill('Tymna the Weaver');
     await guest.getByRole('checkbox', { name: 'Two commanders / partners' }).check();
     await guest.getByLabel('Commander 2 name', { exact: true }).fill('Thrasios, Triton Hero');
+    await settleForAudit(guest);
     const audit = await new AxeBuilder({ page: guest }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(audit.violations).toEqual([]);
     await guest.getByRole('button', { name: 'Request seat', exact: true }).first().click();

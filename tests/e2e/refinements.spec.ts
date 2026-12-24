@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { settleForAudit, finishDiceRoll } from './helpers.js';
 import type { Game } from '../../src/shared/schema.js';
 
 async function saved(page: Page): Promise<Game> {
@@ -59,6 +60,7 @@ test('dice bounce over the board and keep the first player hidden through a tie 
   await expect(page.locator('.player-roll-scores strong')).toHaveText(['7', '10', '2', '3']);
   if (info.project.name === 'chromium-phone')
     await page.screenshot({ path: 'docs/screenshots/dice-result.png' });
+  await settleForAudit(page);
   const audit = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(audit.violations.map((v) => v.id)).toEqual([]);
   const rollId = (await saved(page)).rolls[0].id;
@@ -165,7 +167,7 @@ test('dice stay available after ending a game and an expired editor lease recove
   await second.getByRole('button', { name: /^View final one-phone game:/ }).click();
   await second.getByRole('button', { name: 'Utilities', exact: true }).click();
   await second.getByRole('button', { name: 'Roll 1d20', exact: true }).click();
-  await second.getByRole('button', { name: 'Skip animation', exact: true }).click();
+  await finishDiceRoll(second);
   await expect(second.getByTestId('dice-result')).toHaveAttribute('data-revealed', 'true');
   const current = await saved(second);
   expect(current.status).toBe('ended');
