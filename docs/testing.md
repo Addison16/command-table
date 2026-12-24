@@ -2,6 +2,16 @@
 
 Entries record results and deployment state at the time of each check; historical `latest` digests and local-only status are not statements about the current release.
 
+## December 24 repairs and faster first load
+
+The build now writes Brotli and gzip copies of its scripts and styles and the server sends them itself, so phones that reach it without a compressing proxy download the opening scripts and styles as about **157 KB instead of 630 KB**. React and Zod moved to a separate `vendor` file that stays cached across app updates. The home screen keeps Quick 4 and the room buttons on the first screen of a sideways phone, and all seven dice fit one row at 390 px.
+
+Two intermittent WebKit failures on Dependabot pull requests were test races: a dice roll settling while the test clicked **Skip animation**, and a contrast audit running while a sheet was still fading in. Shared helpers in `tests/e2e/helpers.ts` cover both.
+
+ESLint, Prettier, TypeScript, the production build and all **309 unit/integration checks across 22 files** pass. The Chromium phone browser suite ran **136 cases** against the production build: 135 passed and one kept its existing environment guard. WebKit and the production offline checks run in the hosted checks.
+
+This updates source without creating a release tag or publishing Docker images.
+
 ## November 20 second round
 
 Adds the dungeon tracker (`venture`, `leaveDungeon`), per-player time on turns (`turnTime`), a life history, the device-local storm count and mana pool, shuffled seating and stats import. New game fields are optional, so earlier saves and rooms stay readable and no database migration is needed.

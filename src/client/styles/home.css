@@ -249,4 +249,36 @@
       font-size: 12px;
     }
   }
+  /* A phone on its side: keep Quick 4 and the room buttons on the first screen. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .home {
+      padding-top: 8px;
+    }
+    .home-intro {
+      gap: 14px;
+      margin: 2px 0 12px;
+    }
+    .home .hero-sigil {
+      width: 34px;
+      height: 34px;
+    }
+    .home .orbit,
+    .home-intro .eyebrow,
+    .home .hero-description {
+      display: none;
+    }
+    .home h1 {
+      font-size: 26px;
+      margin: 0;
+    }
+    .home h1 br {
+      display: none;
+    }
+    .home h1 em {
+      display: inline;
+    }
+    .home-start {
+      padding: 16px 20px;
+    }
+  }
 }

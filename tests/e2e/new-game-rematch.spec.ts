@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { finishDiceRoll } from './helpers.js';
 import type { CommanderCard } from '../../src/shared/cards.js';
 import type { Game, RoomView } from '../../src/shared/schema.js';
 
@@ -214,7 +215,7 @@ test('the ending prompt cancels safely or rematches with custom starting life an
   await page.getByText('Game timer', { exact: false }).click();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('button', { name: 'Roll 1d20', exact: true }).click();
-  await page.getByRole('button', { name: 'Skip animation', exact: true }).click();
+  await finishDiceRoll(page);
   await page.getByRole('button', { name: 'Back to game', exact: true }).click();
   await page.getByRole('button', { name: 'Next turn', exact: true }).click();
   await expect(page.getByTestId('life-0')).toHaveText('32');

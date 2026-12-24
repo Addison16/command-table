@@ -429,6 +429,8 @@ export async function buildApp(
   if (existsSync(join(root, 'index.html'))) {
     await app.register(staticFiles, {
       root,
+      // The build writes .br and .gz copies of scripts and styles.
+      preCompressed: true,
       setHeaders(reply, path) {
         reply.header(
           'Cache-Control',
